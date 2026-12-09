@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -41,6 +42,10 @@ class Settings(BaseSettings):
     runner_memory_mb: int = 256
     runner_cpus: float = 1.0
     runner_enabled: bool = False
+    runner_backend: Literal["docker", "daytona"] = "docker"
+    daytona_api_key: SecretStr = SecretStr("")
+    daytona_region: Literal["eu", "us"] = "eu"
+    daytona_snapshot: str = ""
     max_active_runs: int = 5
     allow_github_release: bool = False
     credential_key: SecretStr = SecretStr("")

@@ -49,6 +49,8 @@ The health route is `/api/health`. It indicates the API is serving, not that mod
 
 For always-on cloud hosting independent of this computer, see [cloud API and runner installation](CLOUD_RUNNER.md). This includes separate systemd units, HTTPS proxy configurations, backend-only environment templates and actual network/container acceptance checks. Host provisioning remains constrained to ₹0 spending; no free always-on capacity is assumed.
 
+The optional [Daytona integration](DAYTONA_RUNNER.md) provisions disposable cloud hosts around the same restricted Docker executor instead of a dedicated VM. Code and policy tests are implemented; actual execution on the owner's Daytona account is not yet verified. The supplied wallet screenshot shows $100 in free credits and no payment card. Only the adult account operator should configure provider access. Keep product execution disabled until snapshot provisioning and actual provider isolation acceptance pass.
+
 Use a separate Linux machine/VM with a working Docker engine. No production secrets, cloud credential files or Docker socket are passed into repair containers.
 
 ```text

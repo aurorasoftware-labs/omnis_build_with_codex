@@ -6,6 +6,11 @@ def configuration_checks(settings):
     origins = [value.strip() for value in settings.allowed_origins.split(",") if value.strip()]
     hosts = [value.strip() for value in settings.allowed_hosts.split(",") if value.strip()]
     remote = urlparse(settings.remote_runner_url)
+    daytona_configured = False
+    if settings.runner_backend == "daytona":
+        from backend.daytona_snapshot import snapshot_name
+        daytona_configured = (settings.runner_enabled and bool(settings.daytona_api_key.get_secret_value())
+                              and settings.daytona_snapshot == snapshot_name() and not settings.remote_runner_url)
     deployment_values = [settings.allowed_origins, settings.allowed_hosts, settings.firebase_credentials,
                          settings.credential_key.get_secret_value(), settings.demo_signing_key.get_secret_value(),
                          settings.remote_runner_url, settings.remote_runner_token.get_secret_value()]
@@ -23,7 +28,7 @@ def configuration_checks(settings):
         {"id": "credential_encryption", "passed": len(settings.credential_key.get_secret_value()) >= 32, "detail": "Use a stable backend encryption secret of at least 32 characters."},
         {"id": "demo_signing", "passed": not settings.demo_enabled or len(settings.demo_signing_key.get_secret_value()) >= 32, "detail": "Enable guest access only with a separate stable signing secret."},
         {"id": "no_emulators", "passed": not settings.auth_emulator_host and not settings.firestore_emulator_host, "detail": "Production must not connect to development emulators."},
-        {"id": "separate_runner", "passed": remote.scheme == "https" and bool(remote.hostname) and not remote.username and not remote.password and len(settings.remote_runner_token.get_secret_value()) >= 32, "detail": "Use a dedicated authenticated HTTPS runner host; this does not establish actual readiness."},
+        {"id": "separate_runner", "passed": daytona_configured or (settings.runner_backend == "docker" and remote.scheme == "https" and bool(remote.hostname) and not remote.username and not remote.password and len(settings.remote_runner_token.get_secret_value()) >= 32), "detail": "Configure a dedicated HTTPS worker or the version-matched Daytona Docker host; actual execution/isolation acceptance remains separate."},
         {"id": "model_configured", "passed": settings.model_ready, "detail": "A selected model key is configured; live quota and outputs still need actual validation."},
     ]
 

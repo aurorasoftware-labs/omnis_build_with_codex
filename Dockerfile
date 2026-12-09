@@ -16,6 +16,9 @@ COPY backend/requirements.lock.txt /app/requirements.lock.txt
 RUN pip install --no-cache-dir -r /app/requirements.lock.txt && useradd --create-home --uid 10001 omnis
 COPY backend /app/backend
 COPY fixtures /app/fixtures
+COPY runner /app/runner
+COPY scripts/daytona_execute.py /app/scripts/daytona_execute.py
+COPY deploy/daytona /app/deploy/daytona
 COPY --from=frontend /build/dist /app/dist
 RUN mkdir -p /app/.omnis && chown -R omnis:omnis /app/.omnis
 USER omnis

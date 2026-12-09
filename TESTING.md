@@ -137,3 +137,13 @@ scripts/configure_firebase.py is syntax-checked only until the missing local JSO
 ### Actual Linux HTTPS runner result
 
 CI run 48254930390, source 0c75a6d, backend job 148134184161: PASS, 67 tests/3 skipped; direct runner scenarios; actual TLS-validated HTTPS RemoteRunner baseline/good/bad scenarios; all five container isolation/resource probes. Captured log confirms actual execution. See docs/CI_VERIFICATION.md for counts and limits. Cloud host provisioning and autonomous live repair remain outstanding.
+
+## December 9 — Daytona integration implementation (no provider access)
+
+- Installed official `daytona[v0-sdk]==2.10.0` in the project virtual environment and pinned its resolved dependencies. `python -m pip check`: PASS, no broken requirements. Real SDK v0 snapshot parameters and strict-context Image parsing validate locally without API calls.
+- `python -m pytest -q`: PASS, 77 passed and 3 optional emulator tests skipped after initial 10 Daytona policy tests.
+- After adding pre-dispatch limit validation and 3 further policy cases, `python -m pytest backend/tests/test_daytona_runner.py -q`: PASS, 13 tests. Cases cover exact private/network/TTL options, no credential upload, manifest/report/source mismatch, boolean counts rejection, limits mismatch, cleanup failure, cancellation, rejected source, disabled/busy runners and no-provision readiness checks. These use isolated provider doubles only.
+- `python -m scripts.prepare_daytona_snapshot --stage-only .omnis/daytona-context-review`: PASS before later bootstrap TTL change; only whitelisted trusted build files staged. No cloud requests, secrets, app data or ingested repository files uploaded.
+- Bounded source-credential-pattern scan: PASS over 123 publishable files. `git diff --check`: PASS (line-ending normalization notices only).
+- Added Linux CI builds of the trusted outer Docker-host context and the complete API image, with packaged controller/SDK import checks. Await actual CI results.
+- No Daytona API credential was requested, read, configured or used. No sandbox, snapshot or other provider resource was created by this work; no free credits or paid funds were consumed. Actual provider snapshot/nested-Docker/isolation/deletion acceptance and live AI repair remain blocked.

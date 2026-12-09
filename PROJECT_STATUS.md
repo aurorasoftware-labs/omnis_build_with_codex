@@ -2,7 +2,9 @@
 
 The complete supported Python repair workflow is implemented, but live repair validation is blocked by missing provider access and an unprovisioned cloud runner. Actual Docker and HTTPS runner execution pass Linux CI. Implementation is not completion of the submission.
 
-- Latest ordinary backend suite: **67 passed, 3 optional emulator tests skipped**. Frontend production build and TypeScript check pass.
+- Latest ordinary backend suite: **77 passed, 3 optional emulator tests skipped**. Frontend production build and TypeScript check passed before the backend-only Daytona changes.
+- Owner reports Cloudflare frontend at https://auroraomnis.pages.dev; supplied Render logs show successful API startup at https://omnis-api-ydl4.onrender.com after adding the Firebase secret file. Final frontend-proxy/login checks have not been independently verified in this setup sequence.
+- Daytona screenshots show $100 free credits, no payment card, $0 resource use and region eu. Added optional disposable Daytona Docker-host adapter, strict context staging/provisioning and actual acceptance helper. No provider credential or cloud execution has been configured or tested; policy doubles are test-only. The new image/package checks await Linux CI.
 - Cloudflare Pages + Render instructions identify the implementation branch, proxy origin, Firebase authorized domain and backend secret-file placement. Optional bundled frontend hosting is prepared too. The full application image build passed Linux CI run 48253738131. No public deployment is claimed.
 - Owner requires cloud production hosting independent of the Dell, with spending held at ₹0. Separate API/runner systemd units, HTTPS proxy configurations and backend environment templates are prepared. No always-on cloud host is provisioned. Real authenticated HTTPS dispatch, baseline/good/bad fixture execution and five actual isolation/resource probes passed Linux CI run 48254930390 on source commit 0c75a6d. This does not provision the website's worker or validate a full AI repair.
 - Three real Firebase emulator integration tests and the real cloud Firebase Auth smoke passed separately.

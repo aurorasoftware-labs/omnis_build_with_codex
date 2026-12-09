@@ -1,0 +1,89 @@
+"""Operator-only provisioning; stage-only never contacts Daytona or executes source."""
+import argparse
+import asyncio
+import json
+from pathlib import Path
+import tempfile
+import time
+from uuid import uuid4
+
+from backend.config import Settings
+from backend.daytona_snapshot import snapshot_name, stage_context
+from backend.daytona_runner import sdk_client
+
+
+async def provision(settings):
+    from daytona.v0 import CreateSandboxFromImageParams, Image, Resources
+    if not settings.daytona_api_key.get_secret_value():
+        raise SystemExit("BLOCKED: provider-account operator credentials are not configured. No sandbox was created.")
+    name = "omnis-bootstrap-" + uuid4().hex
+    sandbox = None
+    async with sdk_client(settings) as client:
+        # A pre-existing exact snapshot is never replaced silently.
+        try:
+            existing = await client.v0.snapshot.get(snapshot_name())
+        except Exception as exc:
+            # Only a genuine not-found response permits provisioning. Access or
+            # network failures must not trigger duplicate billable resources.
+            if getattr(exc, "status_code", None) != 404 and "NotFound" not in type(exc).__name__:
+                raise SystemExit("BLOCKED: snapshot access could not be checked; no sandbox was created.") from None
+        else:
+            raise SystemExit("Snapshot already exists: " + existing.name + ". Validate it rather than rebuilding.")
+        try:
+            with tempfile.TemporaryDirectory(prefix="omnis-trusted-daytona-") as temporary:
+                context = Path(temporary)
+                stage_context(context)
+                params = CreateSandboxFromImageParams(image=Image.from_dockerfile(context / "Dockerfile", strict_context=True),
+                    name=name, target=settings.daytona_region, resources=Resources(cpu=2, memory=4, disk=10),
+                    os_user="root", public=False, env_vars={}, secrets={}, network_block_all=False,
+                    ephemeral=True, auto_stop_interval=3, ttl_minutes=20,
+                    labels={"application": "omnis", "purpose": "trusted-bootstrap"})
+                sandbox = await client.v0.create(params, timeout=600)
+            deadline = time.monotonic() + 60
+            while True:
+                ready = await sandbox.process.exec("docker info --format '{{.CgroupVersion}}'", timeout=15)
+                if ready.exit_code == 0 and ready.result.strip() == "2":
+                    break
+                if time.monotonic() > deadline:
+                    raise RuntimeError("Docker with cgroup v2 was not ready")
+                await asyncio.sleep(1)
+            build = await sandbox.process.exec("docker build -t omnis-runner:py313-v1 /opt/omnis/runner", timeout=180)
+            if build.exit_code != 0:
+                raise RuntimeError("Trusted inner runner build failed")
+            # No ingested source, model credential or application data has entered
+            # this sandbox. Capture only this clean, reviewed controller/image.
+            await sandbox.create_snapshot(snapshot_name(), timeout=180)
+            print(json.dumps({"snapshot": snapshot_name(), "region": settings.daytona_region,
+                "status": "provisioned_not_execution_verified", "resources": {"cpu": 2, "memory_gib": 4, "disk_gib": 10}}, indent=2))
+        finally:
+            try:
+                if sandbox is None:
+                    sandbox = await asyncio.wait_for(client.v0.get(name), timeout=15)
+                await asyncio.wait_for(client.v0.delete(sandbox, timeout=30, wait=True), timeout=35)
+            except Exception:
+                raise SystemExit("Operator must check bootstrap cleanup for " + name + "; twenty-minute TTL was requested.") from None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--stage-only", type=Path, help="Write only whitelisted build inputs; no cloud calls")
+    parser.add_argument("--use-free-credits", action="store_true", help="Explicitly permit trusted cloud provisioning using available credits")
+    args = parser.parse_args()
+    if args.stage_only:
+        destination = args.stage_only.resolve()
+        if destination.exists() and any(destination.iterdir()):
+            raise SystemExit("Stage into a new empty directory; existing files will not be uploaded.")
+        destination.mkdir(parents=True, exist_ok=True)
+        stage_context(destination)
+        print("Staged trusted context only. Snapshot: " + snapshot_name())
+    elif args.use_free_credits:
+        try:
+            asyncio.run(provision(Settings()))
+        except Exception:
+            raise SystemExit("Cloud snapshot provisioning failed. No execution readiness is claimed; inspect the provider dashboard without sharing credentials.") from None
+    else:
+        parser.error("Choose --stage-only or explicit --use-free-credits; nothing is provisioned by default")
+
+
+if __name__ == "__main__":
+    main()

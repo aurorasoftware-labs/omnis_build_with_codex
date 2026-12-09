@@ -29,6 +29,8 @@ jobs:
       - run: npm run build
       - name: Build website and API deployment image
         run: docker build -t omnis-web:ci .
+      - name: Verify API image contains the matching Daytona controller inputs
+        run: docker run --rm --network none --entrypoint python omnis-web:ci -c "from backend.daytona_snapshot import snapshot_name; from daytona.v0 import CreateSandboxFromSnapshotParams; print(snapshot_name())"
 
   backend-and-runner:
     runs-on: ubuntu-latest
@@ -47,6 +49,12 @@ jobs:
         run: python -m pytest
       - name: Build only the trusted runner image
         run: docker build -t omnis-runner:py313-v1 runner
+      - name: Stage only reviewed Daytona build inputs
+        run: python -m scripts.prepare_daytona_snapshot --stage-only .omnis/daytona-context
+      - name: Build the dedicated Daytona Docker host image
+        run: docker build -t omnis-daytona-host:ci .omnis/daytona-context
+      - name: Check packaged controller imports without cloud access
+        run: docker run --rm --network none --entrypoint python omnis-daytona-host:ci -c "from backend.sandbox import DockerRunner; from scripts.daytona_execute import Limits; print('Controller imports passed; no repository code executed')"
       - name: Actual Docker baseline, good patch and rejected patch
         run: python -m scripts.check_runner
       - name: Actual authenticated HTTPS runner and container isolation

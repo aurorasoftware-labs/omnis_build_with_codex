@@ -23,6 +23,7 @@ Do not equate implementation with live verification. This matrix tracks the requ
 | Usage/cost | Stage/provider/model tokens and reported cost; unknown remains unknown | Policy tests record usage; live provider quota not configured |
 | Release preparation | Exact proof approval, branch/commit metadata, concrete PR title/body preview, download preparation, optional draft PR | External action disabled until approved; no merge/deploy automation |
 | Deployment configuration | API Dockerfile/Render blueprint, Cloudflare API proxy, separate cloud API/runner systemd units and HTTPS configurations | Full image build and real HTTPS/Docker runner pass CI; always-on cloud hosts not provisioned; not publicly deployed |
+| Disposable Daytona hosts | Versioned trusted snapshot, strict upload whitelist, inner Docker, private/network-blocked ephemeral hosts, bounded lifecycle and deletion checks | Policy tests pass; actual provider credentials, snapshot provisioning, nesting/isolation and cloud execution remain unverified |
 | Technical documentation | README, architecture/status/decisions/tasks/tests, API/database/agent/deployment/demo docs | Maintained alongside implementation |
 | Reproducible demonstration | Checkout bug with preserved objective regression tests and good/bad manual runner smoke scenarios | Source exists; no host execution; full live AI scenarios pending prerequisites |
 | Final presentation | Demonstration script and presentation outline | Final evidence-based recording/deck cannot be completed before live scenarios exist |

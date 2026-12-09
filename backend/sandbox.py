@@ -19,6 +19,41 @@ class RunnerUnavailable(ValueError):
     pass
 
 
+def validated_snapshot(files):
+    if not isinstance(files, list) or not 1 <= len(files) <= 24:
+        raise ValueError("Snapshot must contain 1 to 24 files.")
+    cleaned = []
+    seen = set()
+    for file in files:
+        if not isinstance(file, dict):
+            raise ValueError("Malformed snapshot file.")
+        path, content = file.get("path"), file.get("content")
+        if not isinstance(path, str) or len(path) > 240 or not safe_path(path) or path in seen:
+            raise ValueError("Unsafe or duplicate snapshot path.")
+        if not isinstance(content, str) or len(content.encode("utf-8")) > 48000:
+            raise ValueError("Snapshot file exceeds bounds.")
+        seen.add(path)
+        cleaned.append({"path": path, "content": content})
+    if sum(len(file["content"].encode("utf-8")) for file in cleaned) > 250000:
+        raise ValueError("Snapshot exceeds source byte limit.")
+    return cleaned
+
+
+def validate_execution_report(result, files, settings):
+    if not isinstance(result, dict) or result.get("snapshot_sha256") != digest({f["path"]: f["content"] for f in files}):
+        raise ValueError("Runner did not return matching snapshot evidence.")
+    if result.get("environment") != "Docker" or result.get("network") != "none" or result.get("image") != settings.runner_image:
+        raise ValueError("Runner did not return the configured restricted Docker evidence.")
+    if type(result.get("exit_code")) is not int or not isinstance(result.get("counts"), dict):
+        raise ValueError("Runner returned malformed test evidence.")
+    if any(type(result["counts"].get(key)) is not int or result["counts"][key] < 0 for key in ("tests", "failures", "errors", "skipped")):
+        raise ValueError("Runner returned malformed test counts.")
+    limits = result.get("resource_limits")
+    if limits != {"memory_mb": settings.runner_memory_mb, "cpus": settings.runner_cpus, "pids": 64}:
+        raise ValueError("Runner resource evidence does not match configuration.")
+    return result
+
+
 class DockerRunner:
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -58,6 +93,7 @@ class DockerRunner:
                 self.settings.runner_image]
 
     async def execute(self, files: list[dict], is_cancelled=None) -> dict:
+        files = validated_snapshot(files)
         ready = await self.availability()
         if not ready["available"]:
             raise RunnerUnavailable(ready["reason"])
@@ -194,4 +230,9 @@ class RemoteRunner:
 
 
 def configured_runner(settings):
+    if settings.runner_backend == "daytona":
+        if settings.remote_runner_url:
+            raise ValueError("Choose Daytona or the dedicated HTTPS runner, not both.")
+        from backend.daytona_runner import DaytonaRunner
+        return DaytonaRunner(settings)
     return RemoteRunner(settings) if settings.remote_runner_url else DockerRunner(settings)
