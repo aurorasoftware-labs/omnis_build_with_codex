@@ -99,8 +99,8 @@ class DaytonaRunner:
                     raise ValueError("Cloud snapshot does not match the reviewed controller build.")
                 await bounded_operation(sandbox.fs.upload_file(payload, "/opt/omnis/.omnis/request.json", timeout=20), is_cancelled, 25)
                 response = await bounded_operation(sandbox.process.exec(
-                    "python -m scripts.daytona_execute", cwd="/opt/omnis", timeout=self.settings.runner_timeout + 20),
-                    is_cancelled, self.settings.runner_timeout + 30)
+                    "python -m scripts.daytona_execute", cwd="/opt/omnis", timeout=self.settings.runner_timeout + 45),
+                    is_cancelled, self.settings.runner_timeout + 50)
                 if response.exit_code != 0 or len(response.result.encode("utf-8")) > 1_000_000:
                     raise RunnerUnavailable("Cloud Docker execution failed or exceeded report bounds.")
                 result = validate_execution_report(json.loads(response.result), files, self.settings)

@@ -4,6 +4,8 @@ Implemented integration, not live provider verification. The owner supplied scre
 
 Daytona's terms require an adult account operator. That operator must manage the provider account, credentials and any agreements. Never send the key in chat, commit it, put it in browser code or copy it into the sandbox. OMNIS itself still uses Firebase end-user identity.
 
+Runtime access requires sandbox creation/read/command/file/deletion capabilities and trusted-snapshot read access. Provisioning additionally needs snapshot creation. The onboarding sandbox-only credential may not authorize snapshot operations; the adult operator should use the narrow appropriate scopes rather than grant billing access. No OMNIS workflow needs permission to upgrade an account, add a card or modify billing.
+
 ## Execution boundary
 
 The API uses the official pinned Daytona SDK to create one disposable outer sandbox from a version-matched trusted snapshot. That snapshot holds a Docker daemon, the reviewed OMNIS controller and a prebuilt Python/pytest runner image. Runtime creation requests private access, blocked network, an empty environment/secrets list, a two-minute idle auto-stop, ephemeral deletion and a five-minute hard TTL. Only bounded source JSON and execution limits are uploaded after checking the trusted manifest. Repository code runs in **inner Docker** with the existing nonroot/read-only/no-network/capability/resource restrictions, not directly in the outer shell, API or Dell host.

@@ -24,7 +24,13 @@ async def main():
     files = validated_snapshot(request["files"])
     limits = Limits.model_validate(request["limits"])
     settings = Settings(_env_file=None, runner_enabled=True, **limits.model_dump())
-    print(json.dumps(await DockerRunner(settings).execute(files)))
+    runner = DockerRunner(settings)
+    deadline = asyncio.get_running_loop().time() + 20
+    while not (await runner.availability())["available"]:
+        if asyncio.get_running_loop().time() >= deadline:
+            raise ValueError("Trusted Docker image did not become ready after sandbox startup")
+        await asyncio.sleep(0.5)
+    print(json.dumps(await runner.execute(files)))
 
 
 if __name__ == "__main__":

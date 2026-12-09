@@ -173,3 +173,21 @@ def test_busy_runner_creates_no_additional_resources(settings):
     with patch("backend.daytona_runner.sdk_client") as client:
         asyncio.run(check())
         client.assert_not_called()
+
+
+def test_outer_controller_waits_for_cold_docker_without_host_execution(monkeypatch, capsys):
+    from pathlib import Path
+    from scripts import daytona_execute
+    class ColdRunner:
+        checks = 0
+        async def availability(self):
+            self.checks += 1
+            return {"available": self.checks >= 2}
+        async def execute(self, files):
+            assert self.checks >= 2 and files == FILES
+            return {"scope": "unit-test-double-only"}
+    runner = ColdRunner()
+    monkeypatch.setattr(daytona_execute, "DockerRunner", lambda settings: runner)
+    monkeypatch.setattr(Path, "read_bytes", lambda path: json.dumps({"files": FILES, "limits": {}}).encode())
+    asyncio.run(daytona_execute.main())
+    assert json.loads(capsys.readouterr().out) == {"scope": "unit-test-double-only"}

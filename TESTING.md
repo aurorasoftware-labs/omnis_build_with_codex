@@ -147,3 +147,9 @@ CI run 48254930390, source 0c75a6d, backend job 148134184161: PASS, 67 tests/3 s
 - Bounded source-credential-pattern scan: PASS over 123 publishable files. `git diff --check`: PASS (line-ending normalization notices only).
 - Added Linux CI builds of the trusted outer Docker-host context and the complete API image, with packaged controller/SDK import checks. Await actual CI results.
 - No Daytona API credential was requested, read, configured or used. No sandbox, snapshot or other provider resource was created by this work; no free credits or paid funds were consumed. Actual provider snapshot/nested-Docker/isolation/deletion acceptance and live AI repair remain blocked.
+
+### Follow-up: bounded cold start
+
+Before accepting a provider execution, the trusted outer controller now waits at most approximately 20 seconds for its cached Docker image/daemon to become ready; the transport deadline includes this setup allowance. A unit-only cold-start double verifies ordering without executing source on this host. `python -m pytest backend/tests/test_daytona_runner.py -q`: PASS, 14 tests.
+
+Actual Linux CI run 48301976521 on df28f67 completed successfully before this follow-up: 80 passed/3 skipped, both deployment image builds, packaged SDK/controller imports, actual restricted Docker baseline/good/bad runs and authenticated HTTPS plus five isolation probes. This remains CI execution, not a Daytona-account live test.
