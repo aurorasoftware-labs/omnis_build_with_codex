@@ -133,3 +133,7 @@ scripts/configure_firebase.py is syntax-checked only until the missing local JSO
 - The Windows Docker server check remained unresponsive and was stopped; it is not used as production infrastructure.
 - Added `python -m scripts.check_runner_service` to Linux CI: actual TLS-validated loopback transport through RemoteRunner, authentication/path checks, baseline/good/bad fixtures, nested source under umask 0077, and five actual container isolation/resource probes. Await actual CI result; no execution success is claimed yet.
 - Prepared systemd/Caddy/environment templates for separate cloud API and runner hosts. Those units are not installed or verified on a provisioned host yet. No cloud server, payment or billing activation occurred.
+
+### Actual Linux HTTPS runner result
+
+CI run 48254930390, source 0c75a6d, backend job 148134184161: PASS, 67 tests/3 skipped; direct runner scenarios; actual TLS-validated HTTPS RemoteRunner baseline/good/bad scenarios; all five container isolation/resource probes. Captured log confirms actual execution. See docs/CI_VERIFICATION.md for counts and limits. Cloud host provisioning and autonomous live repair remain outstanding.

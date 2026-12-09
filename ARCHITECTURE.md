@@ -22,7 +22,7 @@ Gemini, Groq, OpenRouter and a compatible adapter produce schema-validated outpu
 
 Repository tests execute only in a dedicated Docker runner, locally or through an authenticated HTTPS service. Containers have no network, dropped capabilities, a nonroot identity, read-only source, bounded temporary storage, resource/output limits and timeouts. The API never executes ingested source on its host. No secrets or Docker socket enter repair containers. Python/pytest is the supported execution profile.
 
-Changes must match approved paths and source hashes. Full replacements are bounded, original tests and configuration are protected, and the diff is bound to source and patch hashes. Baseline and repaired executions record commands, counts, outputs, exit codes, timestamps and snapshot hashes. Actual container execution remains blocked by the local engine prerequisite.
+Changes must match approved paths and source hashes. Full replacements are bounded, original tests and configuration are protected, and the diff is bound to source and patch hashes. Baseline and repaired executions record commands, counts, outputs, exit codes, timestamps and snapshot hashes. Actual container execution and TLS-validated RemoteRunner dispatch pass Linux CI with manually authored good/bad patches. The Windows engine remains unavailable and is not the intended production host; the web application's cloud runner is not provisioned.
 
 ## Evidence and release
 
@@ -39,3 +39,5 @@ The frontend renders actual backend events, source/import graphs, citations, pla
 Prepared deployment uses Cloudflare Pages with a same-origin API proxy, a Render API and a separate Docker runner host. No frontend/API/runner has been publicly deployed. Single-worker operation is required until distributed leasing is implemented. Secrets stay in ignored local files or backend deployment secrets.
 
 The API Docker image additionally bundles the compiled frontend for an optional single-Render deployment. Static serving is restricted to the build directory, mounted after API routes; missing API routes remain errors. The Cloudflare + Render topology remains the owner's selected hosting route. Render platform hostname metadata can establish the initial exact self-origin; the final Cloudflare origin must be explicitly configured.
+
+The owner subsequently requires production hosting independent of the Dell at ₹0 spending. Render Free is preview-only. Provider-independent systemd services and Caddy HTTPS configurations are supplied for an always-on API host and a separate isolated runner host; no such cloud machines are currently provisioned. The API never joins the Docker group. The worker holds only its dedicated bearer token, not cloud database/model/GitHub credentials. Remote runner behavior and container controls are checked on actual Linux Docker in CI; production host installation, final-domain acceptance and operations remain separate gates.

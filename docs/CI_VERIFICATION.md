@@ -23,3 +23,15 @@ These results establish actual isolated harness execution on GitHub's Linux runn
 The first CI attempt found a Python 3.13 annotation evaluation error in the SQLite store: the method named list shadowed the builtin in later annotations. Deferring annotations fixed the import, and run 2 completed successfully. Local Python 3.15 had deferred annotation behavior and did not expose the issue.
 
 The local Windows engine remains a separate prerequisite: WSL is updated, but Docker reported WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED and its server check timed out. No Windows restart was performed automatically.
+
+## Actual HTTPS runner verification — December 9
+
+Source commit `0c75a6d3dc074933cf02e1c61a8ef0da1c0fc424`, [CI run 48254930390](https://github.com/aurorasoftware-labs/omnis_build_with_codex/actions/runs/48254930390), backend job 148134184161:
+
+- Python 3.13 Linux: **67 passed, 3 skipped**.
+- Trusted image build and direct Docker baseline/good/bad scenarios: passed.
+- Actual `RemoteRunner` to a loopback HTTPS service with certificate validation: passed authentication rejection, unsafe path rejection and real Docker execution.
+- Through HTTPS: baseline four tests/three failures/exit 1; correct manual patch four tests/no failures/exit 0; bad manual patch four tests/three failures/exit 1.
+- Five actual container probes passed: nonroot/dropped capabilities, read-only source, unavailable external network, no host credential/socket mounts, and enforced cgroup v2 memory/CPU/PID limits. Nested source paths were readable under the service's private umask.
+
+This verifies the transport and execution harness on GitHub's Linux machine. It is not a hosted worker for the website, a final cloud-domain smoke test, a live AI repair or a production reliability guarantee. Systemd/Caddy installation still requires provisioned cloud hosts. No server or paid plan was activated.

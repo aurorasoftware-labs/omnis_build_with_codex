@@ -27,6 +27,7 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Prepare deployment configuration and technical/demo documentation.
 - [x] Prepare Cloudflare + Render setup and optional bundled frontend; check static/API isolation and frontend build.
 - [x] Prepare independent cloud API/runner services, HTTPS configurations and real HTTPS/container acceptance script; preserve ₹0 spending.
+- [x] Run real HTTPS dispatch and five container isolation/resource probes on Linux CI (run 48254930390, source 0c75a6d); actual baseline/good/bad fixture scenarios pass.
 - [ ] Provision always-on cloud API and isolated runner without using the Dell; actual cloud host access/capacity is required.
 - [ ] Validate deployment and obtain approval before public publication.
 - [ ] Prepare final presentation and recording using actual live evidence.
