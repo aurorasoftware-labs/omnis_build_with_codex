@@ -33,3 +33,8 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Add portable source/evidence bundles and an offline verifier; inspect a real browser download.
 - [x] Add account model selection from server catalog and pin choices per investigation.
 - [x] Add production startup guards, preflight command and Docker/production runbook.
+
+- [x] Push implementation branch to the existing private GitHub repository.
+- [x] Pass frontend/backend CI on Linux/Python 3.13 and actual Docker good/bad harness checks.
+- [ ] Retrieve a locally saved Firebase worker JSON and run the prepared cloud connectivity/configuration script.
+- [ ] Confirm the hosting connection and provision a real web-app runner without unapproved spend.

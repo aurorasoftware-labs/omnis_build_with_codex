@@ -87,3 +87,10 @@ The first running-server GitHub smoke check failed because its process lacked ou
 Connected the existing private aurorasoftware-labs/omnis_build_with_codex repository and based codex/omnis-platform on its initial main history, preserving working files. Added bounded source-secret scanning and CI for the frontend, backend and actual controlled Docker harness. Local source scan and 62 ordinary tests pass. Push/CI/hosting results must be recorded after the corresponding external actions, not inferred from configuration.
 
 Owner requires acceptance against live hosted APIs and the same deployed workflow users receive. No local substitute or test double will count toward that gate. No eligible live provider access is configured. An optional Ollama installer attempt was canceled after the owner clarified this requirement; no local-model route was enabled and no model weights were downloaded.
+
+
+## External verification completed
+
+Implementation pushed to private aurorasoftware-labs/omnis_build_with_codex, branch codex/omnis-platform. Source commit d90dd75e850e35957cae414c3a8016f09f0d99fc passed GitHub CI run 48248890620: frontend build, backend Python 3.13.18 suite, source secret-pattern scan and actual Docker runner image/harness checks. Baseline and deliberately bad manual patch each failed 3 of 4 tests; manual correct patch passed 4 of 4. This is actual runner evidence, not a live AI repair or a provisioned web-app runner. See docs/CI_VERIFICATION.md.
+
+The user confirmed no saved Firebase JSON file is available. The generated cloud key is not configured in the app. scripts/configure_firebase.py is prepared to import the approved worker JSON, verify real Firestore access with an isolated temporary document and activate cloud storage only after that check succeeds. Render has been suggested but is not yet confirmed connected. No public app deployment or paid resource activation occurred.

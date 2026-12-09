@@ -100,3 +100,10 @@ The old foundation warning that the runner/security/review code is absent is sup
 - WSL now reports version 3.0.5.0, kernel 6.18.58.1-1. Docker server still times out; logs identify WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED. No repair code executed.
 - Restricted Firebase worker created with owner approval; console confirms one generated key. Local retrieval is still unresolved, so cloud worker persistence is not claimed.
 - New GitHub CI defines real Linux Docker baseline/manual-good/manual-bad harness checks. No CI success is claimed before execution results are collected.
+
+
+## Actual Linux deployment checks
+
+GitHub CI run 48248890620 passed on code commit d90dd75e850e35957cae414c3a8016f09f0d99fc. Actual Docker tests: baseline 4 tests/3 failures/exit 1; manual correct patch 4 tests/0 failures/exit 0; manual bad patch 4 tests/3 failures/exit 1. Frontend build, backend Python 3.13.18 tests and source scan passed. See docs/CI_VERIFICATION.md. The first run failed Python 3.13 imports and was fixed by deferred storage annotations; it is not counted as a pass.
+
+scripts/configure_firebase.py is syntax-checked only until the missing local JSON is supplied. It must not be described as an actual cloud database connectivity pass yet.

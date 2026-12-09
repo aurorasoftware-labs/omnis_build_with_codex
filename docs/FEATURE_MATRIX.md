@@ -13,9 +13,9 @@ Do not equate implementation with live verification. This matrix tracks the requ
 | Multi-agent responsibilities | All ten responsibilities wired as typed/model or deterministic stages with execution records | Orchestration/policy tests use explicit test doubles |
 | Orchestrator | Valid transitions, persistent queue, approval boundaries, cancellation, transient model retries, conservative restart recovery | Tested locally; single worker deployment profile |
 | Diagnosis and planning | Schema/citation/path validation, confidence, alternatives, risks and checks | Live provider keys unavailable |
-| Isolated repair | Docker restrictions, immutable snapshots, approved source hashes, bounded patch, protected tests/config | Docker installed; usable virtualization unavailable; remote runner supported but not provisioned |
+| Isolated repair | Docker restrictions, immutable snapshots, approved source hashes, bounded patch, protected tests/config | Actual Linux CI harness verified; Windows engine unavailable; web-app remote runner supported but not provisioned |
 | Diff viewer | Actual before/after Monaco diff and downloadable unified patch | Compiled; actual live repair artifact pending |
-| Testing pipeline | Real Docker harness, syntax/build checks, baseline/post counts/commands/logs/snapshot hashes | Negative/policy cases tested; real Docker execution blocked |
+| Testing pipeline | Real Docker harness, syntax/build checks, baseline/post counts/commands/logs/snapshot hashes | Actual Linux CI Docker harness passes baseline/good/bad manual patch checks; full live AI workflow and web runner provisioning remain pending |
 | Security | Changed-source AST and credential-pattern checks with severity and scope limits | Pattern checks tested; no comprehensive audit or dependency-advisory scan claimed |
 | Independent review | Fresh context omits repair reasoning/diagnosis conclusions; optional separate provider/model | Rejection policy tested; live reviewer key unavailable |
 | Repair Proof | Evidence manifest, audit chain, deterministic status, JSON/HTML, portable source bundle and offline consistency verifier | Tampering/missing/failing evidence tests pass; HTML download checked; real verified repair pending |
