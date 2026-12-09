@@ -7,7 +7,7 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Implement SQLite/Firestore, authentication and owner checks.
 - [x] Deploy approved Firebase Auth, closed rules/indexes and Mumbai database.
 - [x] Check real cloud email sign-in/token validation and real emulator isolation.
-- [ ] Set up approved restricted server credentials and connect cloud Firestore runtime.
+- [x] Set up approved restricted server credentials and connect cloud Firestore runtime.
 - [ ] Validate Google sign-in through the browser.
 - [x] Implement pinned GitHub ingestion, indexing, architecture graph and retrieval.
 - [x] Live-check public GitHub ingestion at a recorded commit.
@@ -36,5 +36,7 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 
 - [x] Push implementation branch to the existing private GitHub repository.
 - [x] Pass frontend/backend CI on Linux/Python 3.13 and actual Docker good/bad harness checks.
-- [ ] Retrieve a locally saved Firebase worker JSON and run the prepared cloud connectivity/configuration script.
+- [x] Retrieve the approved worker JSON, pass the real cloud connectivity check and activate Firestore.
 - [ ] Confirm the hosting connection and provision a real web-app runner without unapproved spend.
+
+- [x] Check two actual cloud users through the running API for source persistence, preferences, export integrity and cross-owner denial.

@@ -6,7 +6,7 @@ The implemented system is a React/TypeScript/Vite frontend and a FastAPI modular
 
 Firebase replaces Supabase by owner request. Firebase Auth provides email/password and Google sign-in. The backend verifies signed ID tokens and authorizes each run against its owner. Browser Firestore access is denied by deployed rules; the backend uses a restricted runtime identity. Firestore Standard is provisioned in Mumbai (asia-south1), with billing disabled.
 
-Two persistence adapters implement the workflow: relational SQLite for local development and Firestore for cloud use. Runs, events, artifacts, approvals, stage executions, usage, preferences and encrypted repository credentials are stored separately. Firestore transitions and approval claims use transactions. SQLite uses relational constraints and append-only triggers. The current local process uses SQLite until server credentials are configured.
+Two persistence adapters implement the workflow: relational SQLite for local development and Firestore for cloud use. Runs, events, artifacts, approvals, stage executions, usage, preferences and encrypted repository credentials are stored separately. Firestore transitions and approval claims use transactions. SQLite uses relational constraints and append-only triggers. The local development process now uses cloud Firestore with the approved restricted worker credential; the original SQLite history is preserved. Real cloud owner isolation and source exports were checked through the running API.
 
 Local token mode and optional password accounts support development. Public deployment uses Firebase identity. API ownership checks remain mandatory because privileged server credentials bypass browser database rules.
 

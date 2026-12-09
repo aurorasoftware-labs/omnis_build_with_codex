@@ -74,3 +74,8 @@ Reject production-mode startup with local identity/storage, insecure cookies, no
 The owner authorized GitHub push and hosting preparation. Use the existing private omnis_build_with_codex repository, preserve its initial history, and publish the implementation on codex/omnis-platform. Do not rewrite main or expose runtime secrets. CI should run the actual controlled Docker harness independently of the unresolved Windows engine. A configured workflow is not a passed test.
 
 The owner explicitly requires live hosted-API acceptance matching the user deployment. A local inference substitute is not part of that acceptance. Provider access must comply with the chosen service's eligibility and usage terms; no restricted-account access or paid activation is assumed.
+
+
+## 2026-12-09 — activate cloud storage after actual credential validation
+
+The owner supplied the locally saved replacement worker JSON. Keep it ignored and backend-only, preserve original SQLite data, and activate cloud storage only after an actual temporary-document create/read/delete check. The running API's two-user cloud smoke check passes. Existing application/user data is not used as disposable test data, and model or repository execution is excluded from this storage acceptance check.

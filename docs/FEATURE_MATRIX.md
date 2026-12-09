@@ -6,7 +6,7 @@ Do not equate implementation with live verification. This matrix tracks the requ
 | --- | --- | --- |
 | React frontend | Workspace, issue form, activity, source, architecture, plan, diff, tests/security/review, proof, release, settings, sign-in | Build passes; expanded browser checks in progress |
 | FastAPI backend | Typed protected routes, worker, input/output bounds and health/capabilities | Backend tests and real HTTP ingestion checked |
-| Database | Relational local adapter plus transactional Firestore adapter, versioned rules/indexes | 3 real Firebase emulator tests pass; cloud DB deployed; worker credentials being set up |
+| Database | Relational local adapter plus transactional Firestore adapter, versioned rules/indexes | 3 real Firebase emulator tests pass; cloud DB and worker credentials configured; actual running-API cloud persistence/isolation checks pass |
 | Authentication | Firebase email/Google sign-in, sign-out/reset, signed-token validation, isolated signed guest demo; optional local accounts | Live cloud email signup/sign-in/token check passed; Google popup still needs browser validation |
 | GitHub integration | Encrypted owner connections, accessible repositories/branches, pinned ingestion | Public ingestion live-tested; private credentials/PR publication not exercised |
 | Repository intelligence | Source hashes, bounded inventory, AST symbols/import graph, dependencies, entry points, tests and targeted retrieval | Real repository indexing checked; Python is the supported repair profile |

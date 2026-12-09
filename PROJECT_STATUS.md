@@ -5,9 +5,9 @@ The complete supported Python repair workflow is implemented, but live repair va
 - Latest ordinary backend suite: **62 passed, 3 optional emulator tests skipped**. TypeScript check passes.
 - Three real Firebase emulator integration tests and the real cloud Firebase Auth smoke passed separately.
 - Firebase Auth and Mumbai Firestore configuration are deployed to omnis-asl; billing remains disabled.
-- Owner approved the free restricted worker identity. omnis-worker was created with Cloud Datastore User, and the console confirms one JSON key was generated. Its download has not yet been located in local storage; runtime remains SQLite until the file is safely configured and cloud writes are checked.
+- The approved omnis-worker credential is stored only in ignored backend configuration. Actual Firestore create/read/delete passed, and the running API now uses cloud Firestore. Two real cloud users passed source-indexing, preferences, export integrity and cross-owner access checks; only those temporary test users/documents were removed. Billing remains disabled.
 - Docker Desktop is installed and WSL is now 3.0.5. The engine check still times out; current Docker logs report WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED. A usable engine is not yet established. No automatic restart was performed.
-- No live model repair, real container test run, private GitHub publication, public application deployment or final evidence-based recording has been completed.
+- No live model repair, public application deployment or final evidence-based recording has been completed. The private GitHub implementation branch is pushed and Linux CI verified actual Docker harness execution; this does not provision the web-app runner.
 - Current architecture and checklist: ARCHITECTURE.md, TASKS.md and docs/FEATURE_MATRIX.md.
 
 - Actual Firebase login and a separate signed guest demo are enabled in the local preview. The browser demo indexed real sample source, passed its consistency check as NOT_VERIFIED, downloaded a valid ZIP and returned to sign-in on logout.
@@ -94,3 +94,8 @@ Owner requires acceptance against live hosted APIs and the same deployed workflo
 Implementation pushed to private aurorasoftware-labs/omnis_build_with_codex, branch codex/omnis-platform. Source commit d90dd75e850e35957cae414c3a8016f09f0d99fc passed GitHub CI run 48248890620: frontend build, backend Python 3.13.18 suite, source secret-pattern scan and actual Docker runner image/harness checks. Baseline and deliberately bad manual patch each failed 3 of 4 tests; manual correct patch passed 4 of 4. This is actual runner evidence, not a live AI repair or a provisioned web-app runner. See docs/CI_VERIFICATION.md.
 
 The user confirmed no saved Firebase JSON file is available. The generated cloud key is not configured in the app. scripts/configure_firebase.py is prepared to import the approved worker JSON, verify real Firestore access with an isolated temporary document and activate cloud storage only after that check succeeds. Render has been suggested but is not yet confirmed connected. No public app deployment or paid resource activation occurred.
+
+
+## Cloud runtime activated
+
+Replacement worker JSON was supplied from the owner's Downloads directory, validated for project omnis-asl and the restricted worker account, copied into ignored .omnis storage and activated only after a real Firestore connectivity check. The API was restarted successfully. scripts/check_cloud_workspace.py then exercised two actual Firebase email/password users through the running HTTP API against Firestore. Source indexing, preferences, evidence bundle consistency and foreign-owner run/export/cancellation denial passed. Cleanup removed only its own temporary users, runs, profiles and queue records. AI and repository execution were NOT_RUN in this check. Original SQLite history remains preserved.

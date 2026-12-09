@@ -107,3 +107,12 @@ The old foundation warning that the runner/security/review code is absent is sup
 GitHub CI run 48248890620 passed on code commit d90dd75e850e35957cae414c3a8016f09f0d99fc. Actual Docker tests: baseline 4 tests/3 failures/exit 1; manual correct patch 4 tests/0 failures/exit 0; manual bad patch 4 tests/3 failures/exit 1. Frontend build, backend Python 3.13.18 tests and source scan passed. See docs/CI_VERIFICATION.md. The first run failed Python 3.13 imports and was fixed by deferred storage annotations; it is not counted as a pass.
 
 scripts/configure_firebase.py is syntax-checked only until the missing local JSON is supplied. It must not be described as an actual cloud database connectivity pass yet.
+
+
+## Real cloud runtime integration
+
+- `python -m scripts.configure_firebase --credential-file <owner-supplied-local-path>`: PASS, actual Firestore create/read/delete, temporary connectivity document removed. No private key printed. Billing verified disabled beforehand.
+- Restarted the owned development API/frontend processes with cloud storage enabled.
+- `python -m scripts.check_cloud_workspace --cloud-test-approved`: PASS with two real cloud Firebase email/password users through the running localhost API and actual Firestore. Checked real source indexing, saved preferences, authenticated ZIP exports and independently recomputed NOT_VERIFIED evidence. Foreign-owner run, evidence, bundle, integrity and cancellation routes denied access.
+- Only this check's temporary accounts and Firestore documents were deleted. No model requests or repository execution occurred. Both .env and the backend credential file are confirmed Git-ignored.
+- Local Docker engine still times out. GitHub Linux harness success does not establish Windows engine readiness or a production runner service.
