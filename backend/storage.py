@@ -1,4 +1,6 @@
 """Relational local persistence with owner-scoped runs and append-only evidence."""
+from __future__ import annotations
+
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
