@@ -6,7 +6,7 @@ This is the authoritative delivery plan. It replaces every 30-day schedule and p
 - Build window: December 9–14, 2026, Asia/Kolkata.
 - Submission: December 15, 2026. Exact cutoff time has not been supplied.
 - Target: implement the complete master-prompt workflow and deliverables. The owner explicitly requested continuing beyond the initial foundation without stopping at an MVP milestone.
-- Current state: the supported Python workflow is deployed on Cloudflare/Render with a configured Daytona runner. Real public-domain password identity and snapshot metadata checks pass. Live model access and a full repository repair remain unverified; the owner is preparing the demonstration repository.
+- Current state: one actual public-repository Python repair is VERIFIED through the deployed API with real Firebase identity, Groq model stages and restricted Daytona execution. Preserved tests change from four failures/eight tests to eight passes; independent review and downloaded proof integrity pass. Private-repository acceptance, final browser account walkthrough, operations hardening and submission artifacts remain separate gates.
 
 ## Product promise
 

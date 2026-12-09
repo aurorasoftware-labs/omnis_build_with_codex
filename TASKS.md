@@ -12,12 +12,12 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Implement pinned GitHub ingestion, indexing, architecture graph and retrieval.
 - [x] Live-check public GitHub ingestion at a recorded commit.
 - [x] Implement provider adapters, diagnosis, plans and exact-plan approval.
-- [ ] Validate model stages with working provider access.
+- [x] Validate real issue, diagnosis, plan, repair and fresh-context review using Groq openai/gpt-oss-120b in the public production API.
 - [x] Implement Docker boundary, remote runner and protected patch validation.
 - [x] Install Docker Desktop and check Windows components.
 - [ ] Establish usable Docker engine; WSL administrator prompt was canceled.
 - [x] Prepare defective checkout fixture and preserved objective tests.
-- [ ] Capture actual failing-before/passing-after Docker evidence.
+- [x] Capture actual production Daytona Docker evidence: baseline 4 failures/8 tests, repaired 8 passes; run 5a232125.
 - [x] Implement security analysis, independent review and deterministic proof.
 - [x] Implement source/diff/verification/proof UI and JSON/HTML exports.
 - [x] Implement encrypted GitHub connection, usage, preferences and release approval.
@@ -31,7 +31,7 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [ ] Adult operator provision Daytona snapshot with available free credits, verify actual nesting/isolation/deletion and then configure Render. No live Daytona acceptance yet.
 - [x] Create actual production snapshot after correcting Docker CLI packaging: omnis-docker-dec12c170851ff601806, eu; cgroup v2, trusted image built and bootstrap deletion confirmed. Owner deferred the optional separate provider test suite; it remains unverified.
 - [x] Connect production snapshot and operator credential to the existing Render API and deploy matching implementation from main (live deploy dep-dccord8n74is7388r9s0).
-- [ ] Run the owner's actual demonstration repository; URL/bug pending. Production metadata access is verified, repository execution is not.
+- [x] Run the owner's actual demonstration repository aurorasoftware-labs/test at 889a2e3; obtain human approval, real baseline/repaired tests, fresh review and VERIFIED proof. Both hosts deleted.
 - [x] Run real HTTPS dispatch and five container isolation/resource probes on Linux CI (run 48254930390, source 0c75a6d); actual baseline/good/bad fixture scenarios pass.
 - [ ] Provision always-on cloud API and isolated runner without using the Dell; actual cloud host access/capacity is required.
 - [ ] Validate deployment and obtain approval before public publication.

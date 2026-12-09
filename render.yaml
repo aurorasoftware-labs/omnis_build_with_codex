@@ -17,6 +17,10 @@ services:
         value: omnis-asl
       - key: OMNIS_GEMINI_MODEL
         value: gemini-3.8-flash
+      - key: OMNIS_PROVIDER
+        value: groq
+      - key: OMNIS_REVIEWER_PROVIDER
+        value: groq
       - key: OMNIS_FIREBASE_CREDENTIALS
         value: /etc/secrets/firebase-service-account.json
       - key: OMNIS_CREDENTIAL_KEY

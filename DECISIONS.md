@@ -1,5 +1,9 @@
 # OMNIS decisions
 
+## December 9 — first verified production repair
+
+Record actual production run 5a232125 as VERIFIED within the eight preserved Python tests and scoped checks. Do not erase the earlier failed Gemini/cloud-startup attempts. The source remained at the owner's public test repo commit 889a2e3; only a private repaired snapshot changed. Both job hosts were deleted before their evidence was accepted. Use Groq as the production default because its live issue/diagnosis/plan/repair/fresh-review route actually succeeded. Retain the requested Gemini 3.8 model setting without claiming its failed live request worked. Keep GitHub publication disabled pending separate exact-proof release approval; test execution authorization does not authorize publishing the repair. Preserve the dedicated check account/session only in ignored local runtime state while evidence is reviewed.
+
 ## December 9 — owner-approved production activation
 
 Real cloud execution exposed a cold-daemon readiness failure despite an active snapshot. Start Docker through a constant trusted infrastructure command after manifest verification and before any source upload; reuse the existing inner Docker restrictions and readiness loop. Do not run repository code on the API or Dell. Emit only fixed stage and exception-type labels on runner failures, never provider response bodies. Worker now preserves these safe RunnerUnavailable messages instead of replacing them with an unhelpful generic error. Adapter/worker changes do not alter trusted snapshot whitelist inputs; no snapshot rebuild is required. Actual diagnostic baseline is evidence about infrastructure only and must never be written into the failed run as if its stage succeeded.
