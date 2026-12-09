@@ -1,0 +1,30 @@
+[Unit]
+Description=OMNIS isolated repair runner (dedicated host only)
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=omnis-runner
+Group=omnis-runner
+SupplementaryGroups=docker
+WorkingDirectory=/opt/omnis
+EnvironmentFile=/etc/omnis-runner/runner.env
+ExecStartPre=/usr/bin/docker image inspect omnis-runner:py313-v1
+ExecStart=/opt/omnis/.venv/bin/python -m uvicorn backend.runner_service:app --host 127.0.0.1 --port 8100 --workers 1 --no-access-log
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=100
+KillSignal=SIGINT
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/omnis/.omnis
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

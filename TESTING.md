@@ -124,3 +124,12 @@ scripts/configure_firebase.py is syntax-checked only until the missing local JSO
 - `npm run build`: PASS including TypeScript; existing large Monaco chunk and compiler directive warnings remain.
 - `python -m scripts.check_source_secrets`: PASS over 104 publishable files; bounded scan only.
 - Added the full website/API Docker image build to CI. This image has not been built locally because the local engine is unavailable. No public deployment or live repair success is claimed.
+
+## December 9 — cloud runner preparation
+
+- Existing full website/API image build and ordinary Docker harness passed actual Linux CI run 48253738131 on commit 78ef3d4.
+- `python -m pytest -q`: PASS, 67 passed and 3 optional emulator tests skipped after the runner service changes.
+- After adding template rejection, `python -m pytest backend/tests/test_readiness.py backend/tests/test_runner_service.py -q`: PASS, 4 tests. No repository code executes in these boundary tests.
+- The Windows Docker server check remained unresponsive and was stopped; it is not used as production infrastructure.
+- Added `python -m scripts.check_runner_service` to Linux CI: actual TLS-validated loopback transport through RemoteRunner, authentication/path checks, baseline/good/bad fixtures, nested source under umask 0077, and five actual container isolation/resource probes. Await actual CI result; no execution success is claimed yet.
+- Prepared systemd/Caddy/environment templates for separate cloud API and runner hosts. Those units are not installed or verified on a provisioned host yet. No cloud server, payment or billing activation occurred.

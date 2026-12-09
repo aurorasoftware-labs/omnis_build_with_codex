@@ -2,8 +2,9 @@
 
 The complete supported Python repair workflow is implemented, but live repair validation is blocked by missing provider keys and a usable Docker engine. Implementation is not completion of the submission.
 
-- Latest ordinary backend suite: **65 passed, 3 optional emulator tests skipped**. Frontend production build and TypeScript check pass.
-- Cloudflare Pages + Render instructions identify the implementation branch, proxy origin, Firebase authorized domain and backend secret-file placement. Optional bundled frontend hosting is prepared too. No public deployment is claimed; the new full application image build awaits CI.
+- Latest ordinary backend suite: **67 passed, 3 optional emulator tests skipped**. Frontend production build and TypeScript check pass.
+- Cloudflare Pages + Render instructions identify the implementation branch, proxy origin, Firebase authorized domain and backend secret-file placement. Optional bundled frontend hosting is prepared too. The full application image build passed Linux CI run 48253738131. No public deployment is claimed.
+- Owner requires cloud production hosting independent of the Dell, with spending held at ₹0. Separate API/runner systemd units, HTTPS proxy configurations and backend environment templates are prepared. No always-on cloud host is provisioned. The real HTTPS runner/container acceptance check awaits Linux CI.
 - Three real Firebase emulator integration tests and the real cloud Firebase Auth smoke passed separately.
 - Firebase Auth and Mumbai Firestore configuration are deployed to omnis-asl; billing remains disabled.
 - The approved omnis-worker credential is stored only in ignored backend configuration. Actual Firestore create/read/delete passed, and the running API now uses cloud Firestore. Two real cloud users passed source-indexing, preferences, export integrity and cross-owner access checks; only those temporary test users/documents were removed. Billing remains disabled.

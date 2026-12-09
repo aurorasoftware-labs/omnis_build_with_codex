@@ -49,6 +49,8 @@ jobs:
         run: docker build -t omnis-runner:py313-v1 runner
       - name: Actual Docker baseline, good patch and rejected patch
         run: python -m scripts.check_runner
+      - name: Actual authenticated HTTPS runner and container isolation
+        run: python -m scripts.check_runner_service
       - name: Record captured runner result in job summary
         if: always()
         shell: python

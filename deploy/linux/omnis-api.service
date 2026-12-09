@@ -1,0 +1,27 @@
+[Unit]
+Description=OMNIS cloud API (separate from runner host)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=omnis-api
+Group=omnis-api
+WorkingDirectory=/opt/omnis
+EnvironmentFile=/etc/omnis-api/api.env
+ExecStart=/opt/omnis/.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=100
+KillSignal=SIGINT
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/omnis/.omnis
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

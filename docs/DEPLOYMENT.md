@@ -47,6 +47,8 @@ The health route is `/api/health`. It indicates the API is serving, not that mod
 
 ## Dedicated runner
 
+For always-on cloud hosting independent of this computer, see [cloud API and runner installation](CLOUD_RUNNER.md). This includes separate systemd units, HTTPS proxy configurations, backend-only environment templates and actual network/container acceptance checks. Host provisioning remains constrained to ₹0 spending; no free always-on capacity is assumed.
+
 Use a separate Linux machine/VM with a working Docker engine. No production secrets, cloud credential files or Docker socket are passed into repair containers.
 
 ```text

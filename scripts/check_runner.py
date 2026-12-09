@@ -10,8 +10,8 @@ from backend.repository import fixture_index
 from backend.sandbox import configured_runner
 
 
-async def main():
-    settings = Settings().model_copy(update={"runner_enabled": True})
+async def main(settings=None):
+    settings = (settings or Settings()).model_copy(update={"runner_enabled": True})
     runner = configured_runner(settings)
     ready = await runner.availability()
     if not ready["available"]:

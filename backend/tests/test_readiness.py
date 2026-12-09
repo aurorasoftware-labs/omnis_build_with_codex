@@ -23,6 +23,11 @@ def test_safe_public_settings_allow_startup_without_claiming_live_readiness(sett
     require_safe_production(settings)
     gates = {gate["id"]: gate["passed"] for gate in configuration_checks(settings)}
     assert gates["https_origins"] and not gates["separate_runner"] and not gates["model_configured"]
+    original_key = settings.credential_key
+    settings.credential_key = SecretStr("REPLACE_WITH_STABLE_RANDOM_SECRET_AT_LEAST_32_CHARACTERS")
+    with pytest.raises(RuntimeError, match="deployment_values"):
+        require_safe_production(settings)
+    settings.credential_key = original_key
     for origin in ("http://omnis.example.test", "https://*.example.test", "https://user:password@example.test", "https://example.test/path"):
         settings.allowed_origins = origin
         with pytest.raises(RuntimeError, match="https_origins"):

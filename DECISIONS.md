@@ -83,3 +83,9 @@ The owner supplied the locally saved replacement worker JSON. Keep it ignored an
 ## 2026-12-09 — Cloudflare + Render hosting preparation
 
 The owner selected Cloudflare + Render. Preserve the Pages same-origin API proxy and document exact branch, origins, backend secret storage and Firebase domain setup. Bundle the frontend in the Render image as an optional fallback; expose only the compiled build, after API routes. Derive a self-origin only from validated Render platform metadata when no explicit origin is configured. Automatic deploys remain disabled and the Free service is preview-only; a separate Docker runner and actual deployed acceptance remain required.
+
+## 2026-12-09 — independent cloud production hosts, zero spending
+
+The owner requires hosting independent of the Dell and keeps spending at ₹0. Prepare separate always-on API and dedicated Docker worker installation units without provisioning or implying free guaranteed cloud capacity. Keep the API free of Docker permissions and the runner free of model/Firebase/GitHub credentials. Test real HTTPS dispatch and actual container restrictions on Linux CI. The Windows engine remains unresponsive. Deployment requires real host capacity and final-domain operational acceptance; no 100% reliability promise is made.
+
+Runner HTTP authorization now requires an exact bearer header. Invalid snapshots are rejected before execution, errors report bounded 503/504/422 responses, and reports cannot be cached. Explicitly set nested snapshot directory permissions because the service's private umask otherwise blocks the nonroot container. Production startup rejects unchanged deployment placeholders.

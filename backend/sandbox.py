@@ -77,6 +77,12 @@ class DockerRunner:
                 if not path.is_relative_to(directory):
                     raise ValueError("Snapshot path escaped its workspace.")
                 path.parent.mkdir(parents=True, exist_ok=True)
+                # systemd uses a private umask; nested source directories must
+                # still be traversable by the container's unprivileged UID.
+                parent = path.parent
+                while parent != directory:
+                    parent.chmod(0o755)
+                    parent = parent.parent
                 path.write_text(file["content"], encoding="utf-8", newline="")
                 path.chmod(0o644)
             process = None
