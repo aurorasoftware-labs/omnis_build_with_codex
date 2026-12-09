@@ -1,0 +1,68 @@
+# Deployment and environment
+
+Prepared files are not a claim of a deployed website. Firebase Auth and Firestore configuration were approved and deployed to omnis-asl; the frontend/API/runner have not been published.
+
+## Topology
+
+Cloudflare Pages serves the React build. A same-origin Pages Function proxies `/api/*` to the Render FastAPI origin. The API uses Firebase ID tokens and Firestore runtime credentials. A separate authenticated runner host executes repository code inside restricted Docker containers. The public API host never needs a Docker socket.
+
+## Cloudflare Pages
+
+- Build command: `npm ci && npm run build`.
+- Output directory: `dist`.
+- Pages Functions directory: `functions`.
+- Server-side variable: `OMNIS_API_ORIGIN=https://<actual-api-host>`.
+- Firebase browser configuration is in frontend/firebase-config.json; it contains public app identifiers, not a service-account private key or model key.
+- Set the actual frontend origin in the backend's `OMNIS_ALLOWED_ORIGINS`.
+- Authorize the actual frontend domain for Firebase Google sign-in. Email/password sign-in and backend token verification are separately testable.
+
+Do not put model keys, GitHub tokens or service-account JSON in `VITE_` variables or frontend files.
+
+## Render API
+
+Dockerfile and render.yaml define one web process. Keep one worker instance until distributed leasing/recovery is implemented. Configure:
+
+```text
+OMNIS_AUTH_MODE=firebase
+OMNIS_STORAGE_BACKEND=firestore
+OMNIS_FIREBASE_PROJECT_ID=omnis-asl
+OMNIS_FIREBASE_CREDENTIALS=/etc/secrets/firebase-service-account.json
+OMNIS_CREDENTIAL_KEY=<stable-random-secret>
+OMNIS_ALLOWED_ORIGINS=https://<actual-frontend-domain>
+OMNIS_PROVIDER=gemini
+OMNIS_GEMINI_API_KEY=<approved-key>
+OMNIS_REVIEWER_PROVIDER=groq
+OMNIS_GROQ_API_KEY=<approved-key>
+OMNIS_REMOTE_RUNNER_URL=https://<dedicated-runner-origin>
+OMNIS_REMOTE_RUNNER_TOKEN=<dedicated-random-secret>
+```
+
+Supply service-account JSON as a backend secret file. Prefer a dedicated worker account with Firestore data access rather than broad project Owner access. Application-default workload identity can replace a file on hosts that support it. No CLI refresh token is copied into the product.
+
+The health route is `/api/health`. It indicates the API is serving, not that models or the runner passed verification. `/api/capabilities` reports configured readiness; completed runs carry the actual evidence.
+
+## Dedicated runner
+
+Use a separate Linux machine/VM with a working Docker engine. No production secrets, cloud credential files or Docker socket are passed into repair containers.
+
+```text
+docker build -t omnis-runner:py313-v1 runner
+OMNIS_RUNNER_ENABLED=true
+OMNIS_REMOTE_RUNNER_TOKEN=<same-dedicated-secret-as-api>
+python -m uvicorn backend.runner_service:app --host 127.0.0.1 --port 8100
+```
+
+Put the runner behind an authenticated HTTPS reverse proxy with a request-body limit and access restrictions. The runner service itself also authenticates every request and limits snapshot paths, file count, source size, concurrent execution and runtime. The API accepts only HTTPS remote runner URLs. The internal service should not be directly exposed over plaintext HTTP.
+
+Local Docker can be used when available by leaving OMNIS_REMOTE_RUNNER_URL empty. Windows Docker Desktop installed successfully here, but reports unavailable virtualization. A BIOS/hypervisor/WSL diagnosis is still needed; no computer restart is performed automatically.
+
+## Final publication gate
+
+Before publication: supply working keys and server credentials, establish a usable runner, perform actual successful and rejected repairs, check ownership/export/release flows, then obtain owner approval for the concrete frontend/API deployment. Do not enable billing or paid plans without a separate explicit approval.
+
+
+## Production configuration guards
+
+Production-mode API startup now requires Firebase identity, Firestore persistence, exact HTTPS frontend origins, explicit hosts, secure cookies, stable encryption and (if guest access is enabled) a separate demo signing secret. The Render blueprint supplies secure-cookie and signing-secret settings; final domains and runtime credentials still need configuration. Its free plan is a demonstration preview and must not be represented as an always-on production service.
+
+See [Setup and production](SETUP_AND_PRODUCTION.md) for the Windows Docker runbook, server-identity explanation and operational acceptance gates. The read-only `scripts.check_production` command reports configuration and evidence checks separately from the required operator rehearsals.

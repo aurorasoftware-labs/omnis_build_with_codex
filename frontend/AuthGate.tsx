@@ -1,0 +1,58 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Hexagon, ShieldCheck, LockKeyhole, Search, LoaderCircle } from 'lucide-react';
+import { api, clearApiCache } from './api';
+import { AuthContext, type User } from './auth-context';
+
+
+export default function AuthGate({ children }: { children: ReactNode }) {
+  const [mode, setMode] = useState('');
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [register, setRegister] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { let active = true; void (async () => {
+    try {
+      const config = await api<{ mode: string; demo_enabled: boolean }>('/auth/config');
+      if (active) { setMode(config.mode); setDemoEnabled(config.demo_enabled); }
+      if (config.mode === 'firebase') await (await import('./firebaseClient')).ready();
+      try { const me = await api<User>('/auth/me'); if (active) setUser(me); } catch { /* Sign-in screen is expected. */ }
+    } catch (err) { if (active) setError((err as Error).message); }
+  })(); return () => { active = false; }; }, []);
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try {
+      if (mode === 'firebase') {
+        const firebase = await import('./firebaseClient');
+        if (register) await firebase.register(email, password, name || 'OMNIS developer');
+        else await firebase.login(email, password);
+        setUser(await api<User>('/auth/me'));
+      } else setUser(await api<User>(register ? '/auth/register' : '/auth/login', { method: 'POST', body: JSON.stringify({ email, password, display_name: name || 'OMNIS developer' }) }));
+      await api('/auth/logout-demo', { method: 'POST' });
+      setPassword('');
+    }
+    catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  }
+  async function logout() {
+    await api('/auth/logout', { method: 'POST' });
+    if (mode === 'firebase') await (await import('./firebaseClient')).logout();
+    clearApiCache(); setUser(null);
+  }
+  async function enterDemo() {
+    setBusy(true); setError('');
+    try {
+      if (mode === 'firebase') await (await import('./firebaseClient')).logout();
+      clearApiCache();
+      setUser(await api<User>('/auth/demo', { method: 'POST' }));
+      setPassword('');
+    } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  }
+  async function google() { setBusy(true); setError(''); try { await (await import('./firebaseClient')).google(); await api('/auth/logout-demo', { method: 'POST' }); setUser(await api<User>('/auth/me')); } catch (err) { setError((err as Error).message); } finally { setBusy(false); } }
+  async function reset() { if (!email) { setError('Enter your email first.'); return; } try { await (await import('./firebaseClient')).reset(email); setError('If this address can receive a reset email, Firebase will send one.'); } catch { setError('Unable to request a password reset. Check Firebase configuration.'); } }
+  if (user) return <AuthContext.Provider value={{ user, mode: user.is_demo ? 'demo' : mode, logout }}>{children}</AuthContext.Provider>;
+  if (!mode && !error) return <div className="auth-loading"><LoaderCircle className="spin" />Connecting to OMNIS…</div>;
+  return <div className="auth-page"><section className="auth-story"><div className="auth-brand"><Hexagon size={34} /><strong>OMNIS</strong><span>AURORA SOFTWARE LABS</span></div><span className="eyebrow">AUTONOMOUS ENGINEERING / ACCOUNTABLE BY DESIGN</span><h1>Software repairs.<br /><em>Backed by evidence.</em></h1><p>Bring a repository and a reproducible issue. OMNIS investigates, plans, repairs in isolation, and records what the evidence actually establishes.</p><div className="auth-principles"><div><Search /><strong>Source-backed diagnosis</strong><p>Inspect the code references behind each hypothesis.</p></div><div><LockKeyhole /><strong>Controlled execution</strong><p>Approve a specific plan before isolated changes begin.</p></div><div><ShieldCheck /><strong>Inspectable Repair Proof</strong><p>See actual test results, review findings, and remaining risks.</p></div></div><small>Configured services and execution evidence determine what is available.</small></section><section className="auth-form-wrap"><form className="auth-form panel" onSubmit={submit}><span className="eyebrow">YOUR ENGINEERING WORKSPACE</span><h2>{register ? 'Create your account' : 'Welcome to OMNIS'}</h2><p>{mode === 'password' ? 'Sign in to your private local workspace.' : mode === 'firebase' ? 'Sign in with Firebase to access your private engineering workspace.' : 'The local service is not available. Check the startup instructions.'}</p>{['password', 'firebase'].includes(mode) && <>{register && <label>Name<input required maxLength={80} autoComplete="name" value={name} onChange={e => setName(e.target.value)} /></label>}<label>Email<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} /></label><label>Password<input type="password" required minLength={register ? 12 : 1} maxLength={128} autoComplete={register ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>{register && <small>Use at least 12 characters. Your account belongs to the configured authentication service.</small>}<button className="button primary" disabled={busy}>{busy ? <LoaderCircle className="spin" size={16} /> : <LockKeyhole size={16} />}{register ? 'Create account' : 'Sign in'}</button><button className="auth-switch" type="button" onClick={() => { setRegister(!register); setError(''); }}>{register ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>{mode === 'firebase' && <><button className="button ghost" type="button" disabled={busy} onClick={() => void google()}>Sign in with Google</button><button className="auth-switch" type="button" onClick={() => void reset()}>Reset password</button></>}</>}{demoEnabled && <div className="demo-entry"><span className="eyebrow">EXPLORE WITHOUT AN ACCOUNT</span><button className="button ghost" type="button" disabled={busy} onClick={() => void enterDemo()}><Search size={17} />Try demo workspace</button><p>A private guest session with the checkout sample, real source exploration and evidence exports. Live AI depends on server availability. No pre-recorded repair results.</p></div>}{error && <p className="form-error" role="alert">{error}</p>}<span className="auth-footnote">Credentials are handled by the configured authentication service.</span></form></section></div>;
+}

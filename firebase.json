@@ -1,0 +1,18 @@
+{
+  "firestore": {
+    "database": "(default)",
+    "location": "asia-south1",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json",
+    "edition": "standard"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "OMNIS",
+        "supportEmail": "support.aurorasoftwarelabs@gmail.com"
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+# OMNIS tasks
+
+Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do not imply live provider or Docker validation.
+
+- [x] Inspect workspace, define six-day plan and establish frontend/backend environment.
+- [x] Implement complete workflow states, contracts, persistent worker and recovery.
+- [x] Implement SQLite/Firestore, authentication and owner checks.
+- [x] Deploy approved Firebase Auth, closed rules/indexes and Mumbai database.
+- [x] Check real cloud email sign-in/token validation and real emulator isolation.
+- [ ] Set up approved restricted server credentials and connect cloud Firestore runtime.
+- [ ] Validate Google sign-in through the browser.
+- [x] Implement pinned GitHub ingestion, indexing, architecture graph and retrieval.
+- [x] Live-check public GitHub ingestion at a recorded commit.
+- [x] Implement provider adapters, diagnosis, plans and exact-plan approval.
+- [ ] Validate model stages with working provider access.
+- [x] Implement Docker boundary, remote runner and protected patch validation.
+- [x] Install Docker Desktop and check Windows components.
+- [ ] Establish usable Docker engine; WSL administrator prompt was canceled.
+- [x] Prepare defective checkout fixture and preserved objective tests.
+- [ ] Capture actual failing-before/passing-after Docker evidence.
+- [x] Implement security analysis, independent review and deterministic proof.
+- [x] Implement source/diff/verification/proof UI and JSON/HTML exports.
+- [x] Implement encrypted GitHub connection, usage, preferences and release approval.
+- [ ] Validate private GitHub access and an explicitly approved draft PR.
+- [x] Check backend policy/failure/ownership tests and frontend compilation.
+- [ ] Repeat complete successful and rejected live repair scenarios through the UI.
+- [x] Prepare deployment configuration and technical/demo documentation.
+- [ ] Validate deployment and obtain approval before public publication.
+- [ ] Prepare final presentation and recording using actual live evidence.
+
+- [x] Provide real Firebase account login plus isolated expiring guest demo access.
+- [x] Check guest isolation, restrictions, expiry/tampering and browser sign-out.
+- [x] Add portable source/evidence bundles and an offline verifier; inspect a real browser download.
+- [x] Add account model selection from server catalog and pin choices per investigation.
+- [x] Add production startup guards, preflight command and Docker/production runbook.

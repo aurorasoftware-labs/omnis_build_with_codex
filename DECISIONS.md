@@ -1,0 +1,76 @@
+# OMNIS decisions
+
+## 2026-12-09 — deadline supersedes original roadmap
+
+Build December 9–14; submit December 15. PROJECT_PLAN.md is authoritative. Original 30-day production scope becomes a longer-term vision.
+
+## 2026-12-09 — narrow complete workflow
+
+Initially support small Python/pytest repositories. Keep ten stage responsibilities inside a modular monolith. Avoid ten separate services. Preserve isolation, actual verification, independent review and proof export.
+
+## 2026-12-09 — retain baseline stack
+
+Use the prompt's React/Vite frontend, FastAPI backend and Supabase persistence/auth. No package installation or cloud setup has occurred. Verify versions and compatibility during scaffolding.
+
+Update: frontend/backend dependencies are now installed and locked. Cloud setup has not occurred.
+
+## 2026-12-09 — deterministic tools where possible
+
+Use conventional code for indexing, state transitions, commands, evidence and hashes. Model calls must produce validated outputs. A distinct reviewer context provides logical independence without requiring a second paid provider.
+
+## 2026-12-09 — isolate execution from API hosting
+
+Docker execution belongs behind a runner boundary. Verify local and deployed capabilities before choosing a runner host. No host-subprocess fallback for untrusted repository execution.
+
+## 2026-12-09 — use installed Python after compatibility checks
+
+Current FastAPI/Pydantic packages support the installed Python 3.15 interpreter. Dependency installation and all 20 backend tests passed. Keep this workspace's existing interpreter instead of installing another Python version solely based on the initial assumption. Keep dependency versions pinned and retest runner compatibility separately.
+
+## 2026-12-09 — explicit SQLite development persistence
+
+Use the standard-library SQLite store to deliver a runnable local investigation workflow while Supabase credentials/project access are not configured. Maintain relational runs, events, artifacts, approvals and usage. This is a documented development adapter, not completion of PostgreSQL migrations, Supabase Auth or RLS. Do not expose the local single-operator service as a hosted application. Production persistence/auth remains required.
+
+## 2026-12-09 — current pipeline is read only
+
+Repository analysis reads source via AST and bounded GitHub API ingestion pinned to a commit. It never runs repository imports, installs, tests or commands. Missing model settings pause honestly. Approved plans stop at a runner-unavailable boundary until isolation is implemented.
+
+## 2026-12-09 — patch DOMPurify dependency
+
+Monaco 0.58.0 pins an advisory-affected DOMPurify release. Override to 3.5.1, retain the lockfile, and verify npm audit, production build and the actual source viewer. npm then reported zero known vulnerabilities. This is dependency checking, not a comprehensive security audit.
+
+
+## 2026-12-09 — owner requested Firebase and full workflow
+
+Firebase replaces the initial Supabase choice. Firestore Standard in asia-south1 and Firebase Auth were provisioned with explicit approval; billing remains disabled. SQLite remains the local adapter. Backend ownership checks apply to both stores; browser Firestore rules deny direct access. No Supabase integration is required for this implementation.
+
+The original foundation-only pipeline and feature deferrals are superseded. All supported stages, repair restrictions, verification, review, proof and approval-gated release preparation are implemented. Live model/container evidence remains a separate acceptance requirement.
+
+## 2026-12-09 — restricted runtime identity
+
+Prepare a dedicated omnis-worker service account with Cloud Datastore User rather than project administration roles. Creating/granting that access and generating a JSON key awaits the specific access approval. Store any approved key only in the ignored .omnis directory or backend deployment secrets. Never reuse CLI refresh tokens, expose secrets in frontend variables or log private key material.
+
+## 2026-12-09 — preserve administrator and restart control
+
+The WSL updater launch was canceled at the administrator prompt. Do not silently retry that canceled action or restart the computer. Docker execution remains blocked until the platform prerequisite is resolved or a dedicated remote runner is provided.
+
+
+## 2026-12-09 — separate real login and guest exploration
+
+The owner requested both account login and demo access. Enable actual Firebase sign-in in local development while retaining SQLite until cloud runtime credentials are approved. Guest sessions use signed, expiring HttpOnly/SameSite cookies and unique demo owners. They queue real fixture indexing, enforce a three-investigation limit, and cannot connect GitHub credentials or publish changes. Guest model calls are disabled by default. Existing account data is never shared or copied into a demo.
+
+## 2026-12-09 — portable evidence and frozen model choices
+
+Add an owner-scoped proof ZIP and portable standard-library verifier that never executes repository source. Share deterministic verification policy between the server and offline tool. Check export/artifact/source/patch hashes, proof manifests, event-chain prefixes, identities and claimed status. Internal consistency is not a signature or live rerun.
+
+Account model/provider selections are constrained to the server catalog, stored without keys and pinned per investigation. Partial preference updates preserve unrelated choices. Explicit named selections do not silently fall back to a legacy provider key.
+
+## 2026-12-09 — public startup gates and hosting distinction
+
+Reject production-mode startup with local identity/storage, insecure cookies, non-HTTPS origins, wildcard hosts, missing backend secrets or emulator configuration. Add a read-only configuration/evidence preflight. Its output is not production certification. Render's free blueprint remains preview-only; an always-on API and dedicated runner require separate deployment and cost approval.
+
+
+## 2026-12-09 — publish reviewed source while live gates remain explicit
+
+The owner authorized GitHub push and hosting preparation. Use the existing private omnis_build_with_codex repository, preserve its initial history, and publish the implementation on codex/omnis-platform. Do not rewrite main or expose runtime secrets. CI should run the actual controlled Docker harness independently of the unresolved Windows engine. A configured workflow is not a passed test.
+
+The owner explicitly requires live hosted-API acceptance matching the user deployment. A local inference substitute is not part of that acceptance. Provider access must comply with the chosen service's eligibility and usage terms; no restricted-account access or paid activation is assumed.
