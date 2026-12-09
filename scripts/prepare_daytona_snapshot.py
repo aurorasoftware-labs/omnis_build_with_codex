@@ -3,11 +3,12 @@ import argparse
 import asyncio
 import json
 from pathlib import Path
+import re
 import tempfile
 import time
 from uuid import uuid4
 
-from backend.config import Settings
+from backend.config import ROOT, Settings
 from backend.daytona_snapshot import snapshot_name, stage_context
 from backend.daytona_runner import sdk_client
 
@@ -18,6 +19,21 @@ async def provision(settings):
         raise SystemExit("BLOCKED: provider-account operator credentials are not configured. No sandbox was created.")
     name = "omnis-bootstrap-" + uuid4().hex
     sandbox = None
+    record = {"name": name, "snapshot": snapshot_name(), "stage": "checking_snapshot", "cleanup_confirmed": False}
+    journal = ROOT / ".omnis" / "daytona-provisioning.json"
+    journal.parent.mkdir(exist_ok=True)
+    def progress(stage):
+        record["stage"] = stage
+        journal.write_text(json.dumps(record, indent=2), encoding="utf-8")
+        print("Production runner setup: " + stage, flush=True)
+    def record_error(exc):
+        message = str(exc).replace(settings.daytona_api_key.get_secret_value(), "[credential omitted]")
+        message = re.sub(r"https?://\S+", "[URL omitted]", message)
+        message = re.sub(r"(?i)bearer\s+\S+", "[credential omitted]", message)
+        record["error_type"] = type(exc).__name__
+        record["error_summary"] = message[:1500]
+        journal.write_text(json.dumps(record, indent=2), encoding="utf-8")
+    progress("checking_snapshot")
     async with sdk_client(settings) as client:
         # A pre-existing exact snapshot is never replaced silently.
         try:
@@ -33,33 +49,49 @@ async def provision(settings):
             with tempfile.TemporaryDirectory(prefix="omnis-trusted-daytona-") as temporary:
                 context = Path(temporary)
                 stage_context(context)
+                progress("creating_cloud_host")
                 params = CreateSandboxFromImageParams(image=Image.from_dockerfile(context / "Dockerfile", strict_context=True),
                     name=name, target=settings.daytona_region, resources=Resources(cpu=2, memory=4, disk=10),
                     os_user="root", public=False, env_vars={}, secrets={}, network_block_all=False,
                     ephemeral=True, auto_stop_interval=3, ttl_minutes=20,
                     labels={"application": "omnis", "purpose": "trusted-bootstrap"})
                 sandbox = await client.v0.create(params, timeout=600)
+                record["sandbox_id"] = sandbox.id
+            progress("waiting_for_docker")
             deadline = time.monotonic() + 60
             while True:
                 ready = await sandbox.process.exec("docker info --format '{{.CgroupVersion}}'", timeout=15)
+                record["docker_status"] = {"exit_code": ready.exit_code, "output": ready.result[:600]}
                 if ready.exit_code == 0 and ready.result.strip() == "2":
                     break
+                if ready.exit_code == 127:
+                    raise RuntimeError("Bootstrap image is missing the Docker CLI; rebuild the trusted image")
+                if ready.exit_code == 0:
+                    raise RuntimeError("Cloud host does not expose required cgroup v2 controls")
                 if time.monotonic() > deadline:
                     raise RuntimeError("Docker with cgroup v2 was not ready")
                 await asyncio.sleep(1)
+            progress("building_trusted_runner")
             build = await sandbox.process.exec("docker build -t omnis-runner:py313-v1 /opt/omnis/runner", timeout=180)
             if build.exit_code != 0:
                 raise RuntimeError("Trusted inner runner build failed")
             # No ingested source, model credential or application data has entered
             # this sandbox. Capture only this clean, reviewed controller/image.
+            progress("capturing_production_snapshot")
             await sandbox.create_snapshot(snapshot_name(), timeout=180)
+            progress("snapshot_ready")
             print(json.dumps({"snapshot": snapshot_name(), "region": settings.daytona_region,
                 "status": "provisioned_not_execution_verified", "resources": {"cpu": 2, "memory_gib": 4, "disk_gib": 10}}, indent=2))
+        except Exception as exc:
+            record_error(exc)
+            raise
         finally:
             try:
                 if sandbox is None:
                     sandbox = await asyncio.wait_for(client.v0.get(name), timeout=15)
                 await asyncio.wait_for(client.v0.delete(sandbox, timeout=30, wait=True), timeout=35)
+                record["cleanup_confirmed"] = True
+                journal.write_text(json.dumps(record, indent=2), encoding="utf-8")
             except Exception:
                 raise SystemExit("Operator must check bootstrap cleanup for " + name + "; twenty-minute TTL was requested.") from None
 

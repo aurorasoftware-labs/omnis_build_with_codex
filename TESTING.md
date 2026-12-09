@@ -173,3 +173,9 @@ Presence-only local settings check (no secret values printed): Firebase/cloud Fi
 ### Cold-start fix Linux CI result
 
 Source 5451a4b, run 48302866748: both jobs PASS, 81 backend tests/3 optional skipped, both deployment image builds and packaged SDK/controller checks, actual existing restricted Docker and HTTPS isolation scenarios. No live Daytona resources or model calls used.
+
+## December 9 — live production provisioning discovery
+
+The owner saved a Daytona credential locally, confirmed only through a presence check. Restricted API access permitted metadata reads and production bootstrap creation. Two production bootstrap attempts failed before any repository/test execution. The second attempt's ignored metadata journal records Docker exit 127 (docker command not found) and confirmed deletion of sandbox 1cbaf6b5-4562-4721-b568-a64fda18780f. A labeled-resource read found no matching bootstrap running after the earlier attempt. The exact free-credit debit has not been measured; no paid top-up or billing changes occurred.
+
+Diagnosis: Debian trixie's docker.io package recommends its separate docker-cli package, which our no-install-recommends image omitted. Previous CI tested packaged Python imports but not the Docker binary. Install docker-cli and docker-buildx explicitly, pin the outer image's Debian codename, and make the Dockerfile fail immediately unless Docker CLI, daemon and buildx report versions. Bootstrap now logs sanitized stages to an ignored journal and fails immediately for a missing CLI or non-v2 cgroup environment. The owner explicitly requested conserving credits and proceeding with production provisioning; skip the optional four-sandbox acceptance suite for now, and do not claim those checks passed.
