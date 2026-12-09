@@ -12,6 +12,29 @@ Earlier counts and foundation-only limitations below are historical. Current fea
 
 # OMNIS testing
 
+## December 9 — private real-repository demo preparation
+
+### Live model and runner diagnosis
+
+Gemini 3.8 override deploy dep-dccovk2fngtc73evcppg reached live. Retry 66161740 failed during issue analysis with no accepted model output. Account-level production routing then selected Groq openai/gpt-oss-120b: run afda17be returned real issue, diagnosis and plan artifacts, with recorded token usage and unknown monetary cost. The owner explicitly approved plan 064f948509ad9bdd44d9cf72262a44f1ecec5bb2d0c0dad87e6de1864b97d4ed. Production baseline startup failed, so the run remains FAILED.
+
+Metadata query found no matching leftover repair hosts. Two bounded diagnostic hosts confirmed trusted-manifest/upload success but controller failure: Docker did not become ready. Hosts 0d75e743-1353-407f-976a-66de3bcfc4d5 and 83f88f74-ad3f-444e-915a-a33aa15fef6c were deleted with confirmation. The latter reported no reachable Docker daemon. Add guarded, fixed trusted daemon startup before uploading source; do not weaken inner Docker controls. Later diagnostic host aa539858-ee6d-4542-8296-64d774b3e78e ran the actual preserved baseline: **8 tests, 4 failures, 4 passes, exit 1**, network none, 256 MiB/1 CPU/64 PIDs, no timeout, syntax check passed. That host's daemon was already ready by metadata inspection, so this proves actual baseline execution but does not independently establish the guard recovered that host. Deletion confirmed. Results remain diagnostic evidence, not substituted into production run artifacts.
+
+`.venv\\Scripts\\python.exe -m pytest backend/tests/test_daytona_runner.py backend/tests/test_repair.py -q`: **40 passed**, one existing Starlette deprecation warning. Added policy check ensures stage-only provider failure output does not leak exception messages and cleanup still occurs. `.venv\\Scripts\\python.exe -m scripts.check_source_secrets`: 123 files, PASS. Snapshot-name calculation unchanged; git diff --check exit 0. CLI Blueprint validation could not authenticate/select its CLI workspace; MCP connection is separate. No CLI validation success claimed.
+
+GitHub repository discovery confirmed `aurorasoftware-labs/test` was empty, private and owned by the connected account. `git ls-remote https://github.com/aurorasoftware-labs/test.git` returned exit 0 with no refs before editing. Owner explicitly requested faulty code and a live test. GitHub create_file added `pricing.py` (7113eee), eight behavioral tests (5469ed7) and README (889a2e3) to main. Readback confirmed preserved tests. No public visibility change was made and no test code was executed locally. Full run awaits the signed-in production user's private-repository authorization; this chat's GitHub connector does not automatically authorize OMNIS.
+
+Owner subsequently made the demonstration repository public. The first real production run, b8ac048b-b469-4161-8d12-9cb69c073a5b, ingested all three files without truncation at 889a2e3598713f044d9b51e3c6931d604f14b489. The actual Gemini request failed HTTP 404 for the prior default gemini-2.5-flash. Run recorded FAILED, with no model usage response or runner execution. Current official Google documentation confirms the owner's requested gemini-3.8-flash model code. Save that explicit model override on Render and in the Blueprint; environment-update deploy dep-dccovk2fngtc73evcppg started. Do not count a requested deployment or model configuration as success.
+
+## December 9 — actual public deployment and login
+
+- `git fetch origin main codex/omnis-platform`; `git merge-tree --write-tree origin/main HEAD`: exit 0, clean merge tree. `git merge --no-edit origin/main`, `git push origin HEAD:main`, `git push origin HEAD:codex/omnis-platform`: exit 0, merge d3bbd78 on both remote branches.
+- Render read-only workspace/service/key-name discovery confirmed the exact existing free service. Four runner environment fields saved in merge mode without deploying; user added the runtime key. Blueprint sync exe-dccoqq3l550s739l29mg reviewed: only UpdateBranch codex/omnis-platform -> main. Approved under owner's explicit deployment instruction. Actual deploy dep-dccord8n74is7388r9s0 reached live at source d3bbd78; free plan and one instance reconfirmed.
+- `.venv\\Scripts\\python.exe .omnis/check_public_login.py`: exit 0. Real temporary Firebase signup/password sign-in; signed token accepted by `/api/auth/me` through https://auroraomnis.pages.dev; invalid token rejected 401. Exact temporary Auth account removed. No existing users changed. Nonsecret result saved in ignored `.omnis/public-login-result.json`; passwords/tokens stayed in memory.
+- Same public authenticated capabilities response: Firebase, Cloud Firestore, model configured true, provider gemini/model gemini-2.5-flash; Daytona available true, region eu, image omnis-runner:py313-v1, execution_verified false. This is metadata availability, not repository execution or a successful model request.
+- Actual browser public sign-in page loaded. Try demo workspace entered its own sample investigation; Configuration displayed API connected and ready runner. Exit demo returned to the password sign-in page. Guest AI remained disabled. No plan was approved, no model request or repository execution performed. Google popup and existing-account password UI interaction were not exercised.
+- Owner is preparing the real faulty repository; no live repair evidence yet. Optional multi-host acceptance remains deferred. No paid resources were activated. No application implementation changed in this activation sequence, so broad unit suites were not rerun.
+
 ## Executed December 9, 2026
 
 | Check | Result |

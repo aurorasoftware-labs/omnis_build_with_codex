@@ -7,7 +7,7 @@ from unittest.mock import patch
 from pydantic import SecretStr
 import pytest
 
-from backend.daytona_runner import DaytonaRunner
+from backend.daytona_runner import DaytonaRunner, START_DOCKER
 from backend.daytona_snapshot import BUILD_FILES, snapshot_name, stage_context, trusted_manifest
 from backend.sandbox import RunnerUnavailable, validated_snapshot
 from backend.storage import Conflict, digest
@@ -68,6 +68,9 @@ class FakeProvider:
         self.commands.append(command)
         if command.startswith("cat "):
             return SimpleNamespace(exit_code=0, result=json.dumps({} if self.bad_manifest else trusted_manifest()))
+        if command == START_DOCKER:
+            assert not self.uploaded  # Start only trusted infrastructure before source upload.
+            return SimpleNamespace(exit_code=0, result="")
         self.cancel = True
         return SimpleNamespace(exit_code=0, result=json.dumps(self.report))
 
@@ -85,7 +88,7 @@ def test_daytona_success_uses_bounded_private_ephemeral_host_and_no_secret_uploa
     assert params.env_vars == {} and params.secrets == {}
     assert settings.daytona_api_key.get_secret_value() not in json.dumps(provider.uploaded)
     assert provider.uploaded[0][1] == "/opt/omnis/.omnis/request.json"
-    assert provider.commands == ["cat /opt/omnis/trusted-manifest.json", "python -m scripts.daytona_execute"]
+    assert provider.commands == ["cat /opt/omnis/trusted-manifest.json", START_DOCKER, "python -m scripts.daytona_execute"]
     assert result["hosting"]["cleanup"] == "deletion_confirmed"
 
 
@@ -119,6 +122,19 @@ def test_cancelled_cloud_result_is_discarded_and_deleted(settings):
     with patch("backend.daytona_runner.sdk_client", return_value=provider):
         with pytest.raises(Conflict):
             asyncio.run(DaytonaRunner(settings).execute(FILES, lambda: provider.cancel))
+    assert provider.deleted == ["unit-test-sandbox"]
+
+
+def test_cloud_failure_names_stage_without_exposing_provider_message(settings):
+    configured(settings)
+    provider = FakeProvider(settings)
+    async def failed_upload(*args, **kwargs):
+        raise RuntimeError("unit-test-only credential and private response body")
+    provider.sandbox.fs.upload_file = failed_upload
+    with patch("backend.daytona_runner.sdk_client", return_value=provider):
+        with pytest.raises(RunnerUnavailable, match=r"source upload \(RuntimeError\)") as error:
+            asyncio.run(DaytonaRunner(settings).execute(FILES))
+    assert "credential" not in str(error.value) and "private response" not in str(error.value)
     assert provider.deleted == ["unit-test-sandbox"]
 
 

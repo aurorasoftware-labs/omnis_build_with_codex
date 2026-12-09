@@ -1,5 +1,13 @@
 # OMNIS decisions
 
+## December 9 — owner-approved production activation
+
+Real cloud execution exposed a cold-daemon readiness failure despite an active snapshot. Start Docker through a constant trusted infrastructure command after manifest verification and before any source upload; reuse the existing inner Docker restrictions and readiness loop. Do not run repository code on the API or Dell. Emit only fixed stage and exception-type labels on runner failures, never provider response bodies. Worker now preserves these safe RunnerUnavailable messages instead of replacing them with an unhelpful generic error. Adapter/worker changes do not alter trusted snapshot whitelist inputs; no snapshot rebuild is required. Actual diagnostic baseline is evidence about infrastructure only and must never be written into the failed run as if its stage succeeded.
+
+The owner explicitly requested merging the prepared runner changes into main, configuring Daytona on Render and deploying, then validating login and one real repository repair. Use the confirmed Aurora Software Labs workspace and existing omnis-api service, preserving its free plan, secrets and Firestore credential file. Merge commit d3bbd78 is on both main and codex/omnis-platform. Temporarily pause Blueprint auto-sync and save the four non-secret runner fields without deploying; the owner supplies the runtime key directly. The reviewed Blueprint plan changes only the service source branch to main, and its approval triggers exactly one deploy. Deploy dep-dccord8n74is7388r9s0 reached live. Keep automatic deployment off until a deliberate release decision.
+
+Public password identity and runner metadata checks use no model requests or repository executions. The owner is creating the actual demo repository; do not substitute a fixture or claim a completed repair. Google popup authentication, actual provider quota, production execution and GitHub draft-PR publication remain separate unverified gates. No paid plan, card, top-up or billing activation was made.
+
 ## 2026-12-09 — deadline supersedes original roadmap
 
 Build December 9–14; submit December 15. PROJECT_PLAN.md is authoritative. Original 30-day production scope becomes a longer-term vision.

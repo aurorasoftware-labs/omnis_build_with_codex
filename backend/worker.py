@@ -173,7 +173,7 @@ class Worker:
             if run and run["state"] in ACTIVE_STATES:
                 # Only our own validation errors are exposed; transport/provider bodies
                 # may contain credentials or source and must not appear in the UI.
-                message = str(exc) if type(exc) is ValueError else "Investigation failed. Check connectivity and backend configuration; no unvalidated result was accepted."
+                message = str(exc) if type(exc) is ValueError or isinstance(exc, RunnerUnavailable) else "Investigation failed. Check connectivity and backend configuration; no unvalidated result was accepted."
                 try:
                     self.store.transition(run_id, State(run["state"]), State.FAILED, message, error=message)
                 except Conflict:

@@ -30,7 +30,8 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Implement optional Daytona lifecycle adapter and whitelisted trusted snapshot provisioning; check policy boundaries without provider access.
 - [ ] Adult operator provision Daytona snapshot with available free credits, verify actual nesting/isolation/deletion and then configure Render. No live Daytona acceptance yet.
 - [x] Create actual production snapshot after correcting Docker CLI packaging: omnis-docker-dec12c170851ff601806, eu; cgroup v2, trusted image built and bootstrap deletion confirmed. Owner deferred the optional separate provider test suite; it remains unverified.
-- [ ] Connect production snapshot and operator credential to the existing Render API; deploy matching implementation and run an actual selected repository.
+- [x] Connect production snapshot and operator credential to the existing Render API and deploy matching implementation from main (live deploy dep-dccord8n74is7388r9s0).
+- [ ] Run the owner's actual demonstration repository; URL/bug pending. Production metadata access is verified, repository execution is not.
 - [x] Run real HTTPS dispatch and five container isolation/resource probes on Linux CI (run 48254930390, source 0c75a6d); actual baseline/good/bad fixture scenarios pass.
 - [ ] Provision always-on cloud API and isolated runner without using the Dell; actual cloud host access/capacity is required.
 - [ ] Validate deployment and obtain approval before public publication.
@@ -45,6 +46,7 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Push implementation branch to the existing private GitHub repository.
 - [x] Pass frontend/backend CI on Linux/Python 3.13 and actual Docker good/bad harness checks.
 - [x] Retrieve the approved worker JSON, pass the real cloud connectivity check and activate Firestore.
-- [ ] Confirm the hosting connection and provision a real web-app runner without unapproved spend.
+- [x] Confirm hosting access, preserve the free Render plan and connect the captured Daytona snapshot without paid resource activation.
+- [x] Verify real password identity through the Cloudflare public domain, invalid-token rejection, and browser guest entry/sign-out.
 
 - [x] Check two actual cloud users through the running API for source persistence, preferences, export integrity and cross-owner denial.

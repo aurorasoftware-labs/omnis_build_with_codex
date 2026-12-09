@@ -11,6 +11,12 @@ from backend.daytona_snapshot import snapshot_name, trusted_manifest
 from backend.sandbox import RunnerUnavailable, validated_snapshot, validate_execution_report
 from backend.storage import Conflict
 
+# A captured filesystem does not preserve the bootstrap daemon process. This
+# fixed command runs only trusted infrastructure before submitted source exists.
+START_DOCKER = ("if ! docker info >/dev/null 2>&1; then "
+                "nohup dockerd --pidfile=/tmp/omnis-dockerd.pid "
+                ">/tmp/omnis-dockerd.log 2>&1 </dev/null & fi")
+
 
 def sdk_client(settings):
     from daytona import AsyncDaytona, DaytonaConfig
@@ -85,6 +91,7 @@ class DaytonaRunner:
         name = "omnis-job-" + uuid4().hex
         sandbox = None
         result = None
+        stage = "host creation"
         async with self.capacity, sdk_client(self.settings) as client:
             try:
                 # A hard provider TTL bounds orphan lifetime even if the API dies.
@@ -93,24 +100,32 @@ class DaytonaRunner:
                     env_vars={}, secrets={}, ephemeral=True, auto_stop_interval=2, ttl_minutes=5,
                     network_block_all=True, labels={"application": "omnis", "purpose": "isolated-repair"})
                 sandbox = await bounded_operation(client.v0.create(params, timeout=120), is_cancelled, 130)
+                stage = "snapshot verification"
                 manifest_response = await bounded_operation(sandbox.process.exec(
                     "cat /opt/omnis/trusted-manifest.json", timeout=10), is_cancelled, 15)
                 if manifest_response.exit_code != 0 or json.loads(manifest_response.result) != trusted_manifest():
                     raise ValueError("Cloud snapshot does not match the reviewed controller build.")
+                stage = "Docker startup"
+                startup = await bounded_operation(sandbox.process.exec(START_DOCKER, timeout=10), is_cancelled, 15)
+                if startup.exit_code != 0:
+                    raise RunnerUnavailable("Trusted Docker startup command failed.")
+                stage = "source upload"
                 await bounded_operation(sandbox.fs.upload_file(payload, "/opt/omnis/.omnis/request.json", timeout=20), is_cancelled, 25)
+                stage = "Docker controller execution"
                 response = await bounded_operation(sandbox.process.exec(
                     "python -m scripts.daytona_execute", cwd="/opt/omnis", timeout=self.settings.runner_timeout + 45),
                     is_cancelled, self.settings.runner_timeout + 50)
                 if response.exit_code != 0 or len(response.result.encode("utf-8")) > 1_000_000:
                     raise RunnerUnavailable("Cloud Docker execution failed or exceeded report bounds.")
+                stage = "execution report validation"
                 result = validate_execution_report(json.loads(response.result), files, self.settings)
                 if is_cancelled and is_cancelled():
                     raise Conflict("Run cancelled; cloud result discarded.")
             except (Conflict, asyncio.CancelledError):
                 raise
-            except Exception:
+            except Exception as exc:
                 # Provider errors can contain request details; never relay them.
-                raise RunnerUnavailable("Daytona execution failed; no verified result was accepted.") from None
+                raise RunnerUnavailable(f"Daytona execution failed during {stage} ({type(exc).__name__}); no verified result was accepted.") from None
             finally:
                 try:
                     # Recover only our exact randomly named sandbox if create

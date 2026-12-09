@@ -1,5 +1,7 @@
 # OMNIS architecture
 
+Current deployment evidence: Cloudflare Pages proxies the free Render service, now deployed from `main` at d3bbd78. Firebase password identity through that public origin passed. The Render process has the production Daytona key and version-matched snapshot configured; snapshot metadata lookup succeeds without creating a host. Actual production repository execution is pending the owner's demo repository. Earlier unprovisioned/not-published statements below are historical. Auto-deploy and Blueprint auto-sync are off for controlled releases; no always-on guarantee is established by the free service.
+
 The implemented system is a React/TypeScript/Vite frontend and a FastAPI modular backend. PROJECT_PLAN.md defines the six-day schedule; PROJECT_STATUS.md and docs/FEATURE_MATRIX.md distinguish implementation from live verification.
 
 ## Identity and persistence

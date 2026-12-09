@@ -6,7 +6,7 @@ This is the authoritative delivery plan. It replaces every 30-day schedule and p
 - Build window: December 9–14, 2026, Asia/Kolkata.
 - Submission: December 15, 2026. Exact cutoff time has not been supplied.
 - Target: implement the complete master-prompt workflow and deliverables. The owner explicitly requested continuing beyond the initial foundation without stopping at an MVP milestone.
-- Current state: the full workflow is implemented and undergoing integration checks. Working model access and usable Docker virtualization remain required for live repair validation.
+- Current state: the supported Python workflow is deployed on Cloudflare/Render with a configured Daytona runner. Real public-domain password identity and snapshot metadata checks pass. Live model access and a full repository repair remain unverified; the owner is preparing the demonstration repository.
 
 ## Product promise
 
@@ -28,7 +28,7 @@ The owner's follow-up supersedes the earlier feature deferrals. Implement the fu
 - Owner created Firebase project `omnis-asl` and selected Mumbai (`asia-south1`).
 - Owner approved deploying Firebase Auth and Firestore configuration; deployment succeeded. The default database is Standard edition in Mumbai; billing remains disabled.
 - Owner approved Docker Desktop and required Windows component setup. Docker installed; the engine reports no usable virtualization. Do not execute repository code on the host as a workaround.
-- Owner named Gemini, Groq and OpenRouter, but currently has no working API keys. Adapters are implemented; no live AI success may be claimed.
+- Owner named Gemini, Groq and OpenRouter and subsequently added their keys to Render. Actual key names are confirmed; provider quota and live AI execution remain unverified.
 
 ## Daily delivery gates
 
