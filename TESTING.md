@@ -116,3 +116,11 @@ scripts/configure_firebase.py is syntax-checked only until the missing local JSO
 - `python -m scripts.check_cloud_workspace --cloud-test-approved`: PASS with two real cloud Firebase email/password users through the running localhost API and actual Firestore. Checked real source indexing, saved preferences, authenticated ZIP exports and independently recomputed NOT_VERIFIED evidence. Foreign-owner run, evidence, bundle, integrity and cancellation routes denied access.
 - Only this check's temporary accounts and Firestore documents were deleted. No model requests or repository execution occurred. Both .env and the backend credential file are confirmed Git-ignored.
 - Local Docker engine still times out. GitHub Linux harness success does not establish Windows engine readiness or a production runner service.
+
+## December 9 — hosting preparation checks
+
+- `python -m pytest -q`: PASS, 65 passed and 3 optional Firebase emulator tests skipped. Existing Starlette/httpx deprecation warning remains.
+- Three new hosting tests check root/assets, preserved API authentication, missing API errors, blocked traversal/backend paths, missing build startup failure and validated Render hostname derivation.
+- `npm run build`: PASS including TypeScript; existing large Monaco chunk and compiler directive warnings remain.
+- `python -m scripts.check_source_secrets`: PASS over 104 publishable files; bounded scan only.
+- Added the full website/API Docker image build to CI. This image has not been built locally because the local engine is unavailable. No public deployment or live repair success is claimed.

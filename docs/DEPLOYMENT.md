@@ -8,6 +8,8 @@ Cloudflare Pages serves the React build. A same-origin Pages Function proxies `/
 
 ## Cloudflare Pages
 
+- Connect GitHub repository `aurorasoftware-labs/omnis_build_with_codex`, production branch `codex/omnis-platform` (the implementation is not on `main`).
+- Root directory: repository root; Node version: 24.
 - Build command: `npm ci && npm run build`.
 - Output directory: `dist`.
 - Pages Functions directory: `functions`.
@@ -29,15 +31,17 @@ OMNIS_FIREBASE_PROJECT_ID=omnis-asl
 OMNIS_FIREBASE_CREDENTIALS=/etc/secrets/firebase-service-account.json
 OMNIS_CREDENTIAL_KEY=<stable-random-secret>
 OMNIS_ALLOWED_ORIGINS=https://<actual-frontend-domain>
-OMNIS_PROVIDER=gemini
-OMNIS_GEMINI_API_KEY=<approved-key>
-OMNIS_REVIEWER_PROVIDER=groq
-OMNIS_GROQ_API_KEY=<approved-key>
 OMNIS_REMOTE_RUNNER_URL=https://<dedicated-runner-origin>
 OMNIS_REMOTE_RUNNER_TOKEN=<dedicated-random-secret>
 ```
 
 Supply service-account JSON as a backend secret file. Prefer a dedicated worker account with Firestore data access rather than broad project Owner access. Application-default workload identity can replace a file on hosts that support it. No CLI refresh token is copied into the product.
+
+In Render, choose New > Blueprint and connect the private GitHub repository with access granted only as needed. Review `render.yaml` on `codex/omnis-platform`; it selects the Free preview instance and disables automatic deployment. Under the created service's Environment settings, add secret file `firebase-service-account.json` using the approved local credential. Its runtime path is `/etc/secrets/firebase-service-account.json`. Backend-only model credentials belong in this same service's Environment Variables, never Cloudflare's frontend build variables. Do not upload the entire local `.env`, which includes development settings and local paths.
+
+The Docker image also includes the compiled website as an optional fallback on the API origin. The blueprint derives its initial exact HTTPS origin from Render's platform hostname. For the selected Cloudflare + Render setup, replace `OMNIS_ALLOWED_ORIGINS` with the actual Cloudflare HTTPS origin before testing browser writes. Multiple explicitly authorized origins can be comma-separated. Add the Cloudflare hostname to Firebase Authentication > Settings > Authorized domains. In Cloudflare set `OMNIS_API_ORIGIN` to the actual Render HTTPS URL, then redeploy Pages. Test `/api/health` through the Cloudflare domain as well as the Render domain. This checks proxy routing, not repair readiness.
+
+The image can run without frontend serving using `OMNIS_SERVE_FRONTEND=false`. The alternative single-Render deployment remains available without requiring a Cloudflare account.
 
 The health route is `/api/health`. It indicates the API is serving, not that models or the runner passed verification. `/api/capabilities` reports configured readiness; completed runs carry the actual evidence.
 

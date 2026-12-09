@@ -37,3 +37,5 @@ Release approval binds to a specific proof. Download preparation and optional ow
 The frontend renders actual backend events, source/import graphs, citations, plans, Monaco diffs, test/security/review results, proof exports, usage and preferences. Authenticated downloads keep tokens out of URLs. Conditional run reads reduce repeated artifact transfers; caches clear on logout.
 
 Prepared deployment uses Cloudflare Pages with a same-origin API proxy, a Render API and a separate Docker runner host. No frontend/API/runner has been publicly deployed. Single-worker operation is required until distributed leasing is implemented. Secrets stay in ignored local files or backend deployment secrets.
+
+The API Docker image additionally bundles the compiled frontend for an optional single-Render deployment. Static serving is restricted to the build directory, mounted after API routes; missing API routes remain errors. The Cloudflare + Render topology remains the owner's selected hosting route. Render platform hostname metadata can establish the initial exact self-origin; the final Cloudflare origin must be explicitly configured.

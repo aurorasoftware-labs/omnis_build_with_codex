@@ -79,3 +79,7 @@ The owner explicitly requires live hosted-API acceptance matching the user deplo
 ## 2026-12-09 — activate cloud storage after actual credential validation
 
 The owner supplied the locally saved replacement worker JSON. Keep it ignored and backend-only, preserve original SQLite data, and activate cloud storage only after an actual temporary-document create/read/delete check. The running API's two-user cloud smoke check passes. Existing application/user data is not used as disposable test data, and model or repository execution is excluded from this storage acceptance check.
+
+## 2026-12-09 — Cloudflare + Render hosting preparation
+
+The owner selected Cloudflare + Render. Preserve the Pages same-origin API proxy and document exact branch, origins, backend secret storage and Firebase domain setup. Bundle the frontend in the Render image as an optional fallback; expose only the compiled build, after API routes. Derive a self-origin only from validated Render platform metadata when no explicit origin is configured. Automatic deploys remain disabled and the Free service is preview-only; a separate Docker runner and actual deployed acceptance remain required.

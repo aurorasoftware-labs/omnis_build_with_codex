@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     session_hours: int = 24
     secure_cookies: bool = False
     environment: str = "development"
+    serve_frontend: bool = False
+    frontend_dist: Path = ROOT / "dist"
     remote_runner_url: str = ""
     remote_runner_token: SecretStr = SecretStr("")
     firebase_check_revoked: bool = False

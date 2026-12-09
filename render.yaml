@@ -3,6 +3,8 @@ services:
     name: omnis-api
     runtime: docker
     plan: free
+    branch: codex/omnis-platform
+    autoDeployTrigger: off
     healthCheckPath: /api/health
     envVars:
       - key: OMNIS_ENVIRONMENT
@@ -26,12 +28,6 @@ services:
       - key: OMNIS_DEMO_ALLOW_MODELS
         value: "false"
       - key: OMNIS_ALLOWED_ORIGINS
-        sync: false
-      - key: OMNIS_PROVIDER
-        value: gemini
-      - key: OMNIS_GEMINI_API_KEY
-        sync: false
-      - key: OMNIS_REMOTE_RUNNER_URL
-        sync: false
-      - key: OMNIS_REMOTE_RUNNER_TOKEN
-        sync: false
+        value: ""
+      - key: OMNIS_SERVE_FRONTEND
+        value: "true"

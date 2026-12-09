@@ -25,6 +25,7 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Check backend policy/failure/ownership tests and frontend compilation.
 - [ ] Repeat complete successful and rejected live repair scenarios through the UI.
 - [x] Prepare deployment configuration and technical/demo documentation.
+- [x] Prepare Cloudflare + Render setup and optional bundled frontend; check static/API isolation and frontend build.
 - [ ] Validate deployment and obtain approval before public publication.
 - [ ] Prepare final presentation and recording using actual live evidence.
 

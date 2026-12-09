@@ -9,12 +9,14 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, SecretStr
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.staticfiles import StaticFiles
 
 from backend.auth import AccountInput, Identity, LoginInput, Principal
 from backend.boundaries import BodyLimitMiddleware
 from backend.config import Settings
 from backend.contracts import ApprovalInput, ReleaseInput, RunInput, State, TERMINAL_STATES
 from backend.integrations import GitHub, release_preview
+from backend.hosting import hosted_settings
 from backend.evidence_bundle import evidence_record, portable_bundle
 from backend.evidence_verifier import verify_record
 from backend.model_settings import ModelChoice, model_catalog, effective_settings, validate_choice
@@ -36,7 +38,7 @@ class PreferencesInput(BaseModel):
 
 
 def create_app(settings: Settings | None = None, start_worker: bool = True) -> FastAPI:
-    settings = settings or Settings()
+    settings = hosted_settings(settings or Settings())
     require_safe_production(settings)
     if settings.storage_backend == "firestore":
         if settings.auth_mode != "firebase" or not settings.firebase_project_id:
@@ -352,6 +354,11 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.get("/api/usage")
     def usage(principal: Principal = Depends(authenticated)):
         return store.owner_usage(principal.uid)
+
+    if settings.serve_frontend:
+        if not (settings.frontend_dist / "index.html").is_file():
+            raise RuntimeError("Build the frontend before enabling OMNIS_SERVE_FRONTEND")
+        app.mount("/", StaticFiles(directory=settings.frontend_dist, html=True), name="frontend")
 
     return app
 
