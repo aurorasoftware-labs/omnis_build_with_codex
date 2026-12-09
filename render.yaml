@@ -3,7 +3,7 @@ services:
     name: omnis-api
     runtime: docker
     plan: free
-    branch: codex/omnis-platform
+    branch: main
     autoDeployTrigger: off
     healthCheckPath: /api/health
     envVars:
