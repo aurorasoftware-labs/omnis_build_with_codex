@@ -28,6 +28,16 @@ services:
       - key: OMNIS_DEMO_ALLOW_MODELS
         value: "false"
       - key: OMNIS_ALLOWED_ORIGINS
-        value: ""
+        value: https://auroraomnis.pages.dev
       - key: OMNIS_SERVE_FRONTEND
         value: "true"
+      - key: OMNIS_RUNNER_BACKEND
+        value: daytona
+      - key: OMNIS_RUNNER_ENABLED
+        value: "true"
+      - key: OMNIS_DAYTONA_REGION
+        value: eu
+      - key: OMNIS_DAYTONA_SNAPSHOT
+        value: omnis-docker-dec12c170851ff601806
+      - key: OMNIS_DAYTONA_API_KEY
+        sync: false

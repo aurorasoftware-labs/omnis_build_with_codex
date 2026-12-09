@@ -29,6 +29,8 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Prepare independent cloud API/runner services, HTTPS configurations and real HTTPS/container acceptance script; preserve ₹0 spending.
 - [x] Implement optional Daytona lifecycle adapter and whitelisted trusted snapshot provisioning; check policy boundaries without provider access.
 - [ ] Adult operator provision Daytona snapshot with available free credits, verify actual nesting/isolation/deletion and then configure Render. No live Daytona acceptance yet.
+- [x] Create actual production snapshot after correcting Docker CLI packaging: omnis-docker-dec12c170851ff601806, eu; cgroup v2, trusted image built and bootstrap deletion confirmed. Owner deferred the optional separate provider test suite; it remains unverified.
+- [ ] Connect production snapshot and operator credential to the existing Render API; deploy matching implementation and run an actual selected repository.
 - [x] Run real HTTPS dispatch and five container isolation/resource probes on Linux CI (run 48254930390, source 0c75a6d); actual baseline/good/bad fixture scenarios pass.
 - [ ] Provision always-on cloud API and isolated runner without using the Dell; actual cloud host access/capacity is required.
 - [ ] Validate deployment and obtain approval before public publication.

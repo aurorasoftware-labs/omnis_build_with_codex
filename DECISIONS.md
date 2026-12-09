@@ -101,3 +101,7 @@ An adult operator must review and explicitly run the free-credit provisioning/ac
 ## 2026-12-09 — fix production bootstrap packaging, conserve credits
 
 Actual provider setup exposed a missing Docker client package that import-only CI did not catch. Correct the explicit Debian package list and require build-time binary checks before another cloud attempt. Record only sanitized provisioning stages and cleanup status, never provider keys. The user requested the actual production runner with no separate acceptance sandboxes; preserve that instruction while continuing required bootstrap readiness checks and labeling skipped live isolation acceptance unverified.
+
+## 2026-12-09 — production snapshot and Render wiring
+
+Use the actual clean captured Daytona snapshot omnis-docker-dec12c170851ff601806. Keep the non-secret backend selection, region, snapshot and existing Cloudflare origin in render.yaml as durable configuration; the provider key stays in Render secrets and is never committed. Existing Blueprint syncs do not prompt for newly introduced sync:false secrets, so configure that key through an authenticated supported path. Preserve unrelated model, Firebase and signing settings. Provider metadata readiness does not imply actual repair execution or production reliability. User requested production-first wiring followed by an actual selected repository, without further separate provider test suites.
