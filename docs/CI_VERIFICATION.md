@@ -35,3 +35,9 @@ Source commit `0c75a6d3dc074933cf02e1c61a8ef0da1c0fc424`, [CI run 48254930390](h
 - Five actual container probes passed: nonroot/dropped capabilities, read-only source, unavailable external network, no host credential/socket mounts, and enforced cgroup v2 memory/CPU/PID limits. Nested source paths were readable under the service's private umask.
 
 This verifies the transport and execution harness on GitHub's Linux machine. It is not a hosted worker for the website, a final cloud-domain smoke test, a live AI repair or a production reliability guarantee. Systemd/Caddy installation still requires provisioned cloud hosts. No server or paid plan was activated.
+
+## Daytona integration build verification — December 9
+
+[CI run 48302866748](https://github.com/aurorasoftware-labs/omnis_build_with_codex/actions/runs/48302866748), source `5451a4b8a1844d8745f5948ea3089aa5dc6d6def`: both jobs passed. Backend job 148299497272 ran 81 tests/3 skipped, built the whitelisted trusted Daytona host image and checked packaged controller imports without cloud access. Frontend job 148299496912 built the complete API/frontend image and checked its versioned controller inputs/SDK imports. Actual existing Docker baseline/good/bad and HTTPS isolation checks passed too.
+
+Daytona lifecycle tests use provider doubles only. The provider account has not been called; nested Docker, lifecycle and isolation on the actual Daytona service remain unverified until the account operator provisions a trusted snapshot and runs the explicit free-credit acceptance helper.

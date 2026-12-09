@@ -153,3 +153,23 @@ CI run 48254930390, source 0c75a6d, backend job 148134184161: PASS, 67 tests/3 s
 Before accepting a provider execution, the trusted outer controller now waits at most approximately 20 seconds for its cached Docker image/daemon to become ready; the transport deadline includes this setup allowance. A unit-only cold-start double verifies ordering without executing source on this host. `python -m pytest backend/tests/test_daytona_runner.py -q`: PASS, 14 tests.
 
 Actual Linux CI run 48301976521 on df28f67 completed successfully before this follow-up: 80 passed/3 skipped, both deployment image builds, packaged SDK/controller imports, actual restricted Docker baseline/good/bad runs and authenticated HTTPS plus five isolation probes. This remains CI execution, not a Daytona-account live test.
+
+## Live Render API health — December 9
+
+Actual read-only request to `https://omnis-api-ydl4.onrender.com/api/health`: HTTP 200, JSON status ok/service omnis/version 0.2.0. No authenticated operation or model call performed.
+
+## Live Cloudflare API proxy — December 9
+
+Actual read-only request to `https://auroraomnis.pages.dev/api/health`: HTTP 200 with the same API health JSON. This establishes public proxy routing, not repair readiness.
+
+## Live website-origin auth configuration — December 9
+
+Actual request to the Cloudflare `/api/auth/config` endpoint with Origin `https://auroraomnis.pages.dev`: HTTP 200, Firebase mode/project omnis-asl, registration enabled, guest demo enabled, guest live models disabled. Actual Google/email account interaction was not performed in this check.
+
+## Live activation configuration — December 9
+
+Presence-only local settings check (no secret values printed): Firebase/cloud Firestore configured; model access not configured; no Daytona credential, snapshot or remote runner configured; runner disabled. The owner confirmed provider credentials are not yet added to Render. Do not flip execution flags or present missing provider access as readiness. Current blockers are operator-managed credentials, actual trusted snapshot provisioning and actual Daytona acceptance. The owner authorized live testing within the existing zero-paid-spending limit; no provider requests or paid top-ups were made.
+
+### Cold-start fix Linux CI result
+
+Source 5451a4b, run 48302866748: both jobs PASS, 81 backend tests/3 optional skipped, both deployment image builds and packaged SDK/controller checks, actual existing restricted Docker and HTTPS isolation scenarios. No live Daytona resources or model calls used.
