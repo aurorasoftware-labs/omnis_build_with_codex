@@ -1,0 +1,41 @@
+# OMNIS architecture
+
+The implemented system is a React/TypeScript/Vite frontend and a FastAPI modular backend. PROJECT_PLAN.md defines the six-day schedule; PROJECT_STATUS.md and docs/FEATURE_MATRIX.md distinguish implementation from live verification.
+
+## Identity and persistence
+
+Firebase replaces Supabase by owner request. Firebase Auth provides email/password and Google sign-in. The backend verifies signed ID tokens and authorizes each run against its owner. Browser Firestore access is denied by deployed rules; the backend uses a restricted runtime identity. Firestore Standard is provisioned in Mumbai (asia-south1), with billing disabled.
+
+Two persistence adapters implement the workflow: relational SQLite for local development and Firestore for cloud use. Runs, events, artifacts, approvals, stage executions, usage, preferences and encrypted repository credentials are stored separately. Firestore transitions and approval claims use transactions. SQLite uses relational constraints and append-only triggers. The local development process now uses cloud Firestore with the approved restricted worker credential; the original SQLite history is preserved. Real cloud owner isolation and source exports were checked through the running API.
+
+Local token mode and optional password accounts support development. Public deployment uses Firebase identity. API ownership checks remain mandatory because privileged server credentials bypass browser database rules.
+
+## Workflow
+
+A single persistent worker performs repository analysis, issue normalization, diagnosis, repair planning, exact-plan approval, sandbox initialization, baseline tests, repair generation, repaired tests, scoped security analysis, independent review, proof generation and release preparation. Stages record actual output or failure. Missing model access or runner readiness pauses explicitly. Interrupted active stages fail conservatively on restart rather than replaying external side effects.
+
+GitHub ingestion pins content to a commit, verifies blob hashes and bounds file count and size. Static Python analysis extracts symbols, imports, tests, framework metadata and a source dependency graph without importing or executing repository code. Targeted context retrieval is bounded. Partial indexing is reported.
+
+Gemini, Groq, OpenRouter and a compatible adapter produce schema-validated outputs with bounded context, retries and usage records. The reviewer receives a fresh context containing the issue, source, patch and execution evidence without repair reasoning. Live provider requests remain unvalidated.
+
+## Isolation and patching
+
+Repository tests execute only in a dedicated Docker runner, locally or through an authenticated HTTPS service. Containers have no network, dropped capabilities, a nonroot identity, read-only source, bounded temporary storage, resource/output limits and timeouts. The API never executes ingested source on its host. No secrets or Docker socket enter repair containers. Python/pytest is the supported execution profile.
+
+Changes must match approved paths and source hashes. Full replacements are bounded, original tests and configuration are protected, and the diff is bound to source and patch hashes. Baseline and repaired executions record commands, counts, outputs, exit codes, timestamps and snapshot hashes. Actual container execution remains blocked by the local engine prerequisite.
+
+## Evidence and release
+
+Deterministic policy derives status from matching approval, source, patch, execution, security and independent-review evidence. Missing, mismatched, failed or inadequate evidence cannot become VERIFIED. Security checks inspect changed-source patterns; dependency vulnerability scanning and a comprehensive audit are not claimed.
+
+Artifacts and events have SHA-256 integrity metadata and a chained audit history. JSON and escaped HTML exports include evidence and limitations. Hashes establish integrity, not authorship or correctness; application append-only guards are not administrator-proof storage.
+
+Release approval binds to a specific proof. Download preparation and optional owner-approved GitHub branch/commit/draft PR creation are implemented. There is no automatic merge or deployment. External release actions require explicit enablement and approval.
+
+## Frontend and deployment
+
+The frontend renders actual backend events, source/import graphs, citations, plans, Monaco diffs, test/security/review results, proof exports, usage and preferences. Authenticated downloads keep tokens out of URLs. Conditional run reads reduce repeated artifact transfers; caches clear on logout.
+
+Prepared deployment uses Cloudflare Pages with a same-origin API proxy, a Render API and a separate Docker runner host. No frontend/API/runner has been publicly deployed. Single-worker operation is required until distributed leasing is implemented. Secrets stay in ignored local files or backend deployment secrets.
+
+The API Docker image additionally bundles the compiled frontend for an optional single-Render deployment. Static serving is restricted to the build directory, mounted after API routes; missing API routes remain errors. The Cloudflare + Render topology remains the owner's selected hosting route. Render platform hostname metadata can establish the initial exact self-origin; the final Cloudflare origin must be explicitly configured.

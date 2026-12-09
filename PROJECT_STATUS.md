@@ -1,0 +1,102 @@
+# Current status — December 9, 2026
+
+The complete supported Python repair workflow is implemented, but live repair validation is blocked by missing provider keys and a usable Docker engine. Implementation is not completion of the submission.
+
+- Latest ordinary backend suite: **65 passed, 3 optional emulator tests skipped**. Frontend production build and TypeScript check pass.
+- Cloudflare Pages + Render instructions identify the implementation branch, proxy origin, Firebase authorized domain and backend secret-file placement. Optional bundled frontend hosting is prepared too. No public deployment is claimed; the new full application image build awaits CI.
+- Three real Firebase emulator integration tests and the real cloud Firebase Auth smoke passed separately.
+- Firebase Auth and Mumbai Firestore configuration are deployed to omnis-asl; billing remains disabled.
+- The approved omnis-worker credential is stored only in ignored backend configuration. Actual Firestore create/read/delete passed, and the running API now uses cloud Firestore. Two real cloud users passed source-indexing, preferences, export integrity and cross-owner access checks; only those temporary test users/documents were removed. Billing remains disabled.
+- Docker Desktop is installed and WSL is now 3.0.5. The engine check still times out; current Docker logs report WSL_E_WSL_OPTIONAL_COMPONENT_REQUIRED. A usable engine is not yet established. No automatic restart was performed.
+- No live model repair, public application deployment or final evidence-based recording has been completed. The private GitHub implementation branch is pushed and Linux CI verified actual Docker harness execution; this does not provision the web-app runner.
+- Current architecture and checklist: ARCHITECTURE.md, TASKS.md and docs/FEATURE_MATRIX.md.
+
+- Actual Firebase login and a separate signed guest demo are enabled in the local preview. The browser demo indexed real sample source, passed its consistency check as NOT_VERIFIED, downloaded a valid ZIP and returned to sign-in on logout.
+- Added portable evidence verification, frozen account model choices, production startup guards and a read-only preflight. Production preflight correctly remains blocked; see docs/SETUP_AND_PRODUCTION.md.
+
+## Historical progress notes
+
+The earlier milestone entries below describe previous stages; the current status above supersedes their outdated scope and counts.
+
+# OMNIS status
+
+Updated December 9, 2026, Asia/Kolkata.
+
+## Current phase
+
+Day 1: full workflow implementation and integration validation in progress.
+
+## Completed
+
+- Read the supplied master prompt and replaced its timing with PROJECT_PLAN.md.
+- Inspected workspace: existing Git repository, no commits and no application files.
+- Established proposed architecture, MVP scope, delivery gates and risks.
+- Built React/TypeScript/Vite/Tailwind workspace with React Flow and a locally bundled Monaco viewer.
+- Built token-protected local FastAPI API, relational SQLite persistence and a single persistent-queue worker.
+- Added issue intake, bounded source indexing, pinned public GitHub ingestion, cancellation, event history and evidence JSON export.
+- Added typed model adapter, diagnosis/plan validation and exact-plan approval binding. These are tested using a unit-test provider double; no live model execution was performed.
+- Created inspectable checkout bug fixture and test source. Fixture tests have not executed on the host.
+- Added startup instructions, pinned dependency inputs/lockfiles and environment documentation.
+
+## Observed environment
+
+- Node: v24.19.0; npm: 11.17.0.
+- Python: 3.15.0; py launcher lists only Python 3.15.
+- Git available.
+- Docker CLI not found on PATH; engine availability has not been verified.
+- Current FastAPI 0.166.0/Pydantic 2.14.4 dependencies installed and tests passed on the existing Python 3.15 interpreter. An additional interpreter was not needed for this milestone.
+- Local preview: http://127.0.0.1:5173/. Backend: http://127.0.0.1:8000/.
+
+## Outstanding setup and work
+
+- Functioning Docker engine and restricted runner implementation.
+- Supabase development project/auth configuration.
+- Model provider key/name and permitted quota for a real AI integration check.
+- Patch execution, baseline/post-change test evidence, security checks, independent review and full Repair Proof engine.
+- Hosting feasibility, deployment, presentation and submission assets.
+
+## Verified features
+
+- Frontend production build and TypeScript check passed.
+- 20 backend tests passed, covering persistence, access/origin controls, state restrictions, cancellation, recovery, bounded queue, validated source citations, exact-plan approval and honest export status.
+- Browser: created a real fixture investigation, indexed 3 files/5 symbols, opened actual source/test files in Monaco, checked evidence and configuration screens; no console errors observed in that session.
+- Narrow-screen layout/form bounds inspected at 390px, then restored desktop viewport.
+- Real GitHub ingestion and running HTTP API smoke check passed for pallets/itsdangerous, pinned to commit 672971d66a2ef9f85151e53283113f33d642dabd: 18 files indexed, 5 test files found, partial indexing explicitly reported.
+- npm dependency audit reported zero known vulnerabilities after a patched DOMPurify override.
+
+## Handoff and limitations
+
+The earlier foundation-only description above is historical. The expanded code now implements issue normalization, diagnosis, planning, exact source/plan approval, Docker baseline execution, bounded patch generation, post-change tests, static security checks, independent fresh-context review, deterministic proof generation, HTML/JSON export, release approval, draft PR preparation, encrypted owner-scoped GitHub connections, repository/branch selection, authentication and account preferences.
+
+No live verified repairs exist yet. Model and Docker policy tests use explicit test doubles in temporary test databases. They do not establish live AI repair quality or a working Docker engine. Working provider keys and usable hardware/container virtualization are still required.
+
+The first running-server GitHub smoke check failed because its process lacked outbound network access. The development services were restarted with authorized network access; the same HTTP ingestion check then passed. The failed run remains in history as an honest operational record.
+
+## Current cloud and machine setup
+
+- Firebase project omnis-asl: web app registered; Auth and Firestore configuration deployed with owner approval.
+- Actual database verified: (default), STANDARD, FIRESTORE_NATIVE, asia-south1. Firebase reports billing disabled.
+- Firebase Admin/Firestore adapter and browser auth flow are implemented. No application-default/service-account credentials are configured for cloud data access yet. Local SQLite remains the running development store until runtime credentials are supplied.
+- Firebase Auth and Firestore emulators are running using the existing IntelliJ JBR 21 runtime. Three real emulator integration tests passed, including cross-user denial and closed browser rules.
+- Docker Desktop 4.102.0 and Docker CLI 29.10.1 are installed. Required Windows components are enabled. The engine reports no virtualization available; processor virtualization flags are unavailable while Windows reports an active hypervisor. No automatic restart performed.
+- A dedicated authenticated remote Docker runner adapter/service is implemented for deployments with an isolated worker host.
+- Latest checks: frontend build passed; 36 ordinary backend tests passed; 3 optional real Firebase emulator tests passed separately. New UI/browser checks and final documentation are still in progress.
+
+
+## GitHub and hosting preparation
+
+Connected the existing private aurorasoftware-labs/omnis_build_with_codex repository and based codex/omnis-platform on its initial main history, preserving working files. Added bounded source-secret scanning and CI for the frontend, backend and actual controlled Docker harness. Local source scan and 62 ordinary tests pass. Push/CI/hosting results must be recorded after the corresponding external actions, not inferred from configuration.
+
+Owner requires acceptance against live hosted APIs and the same deployed workflow users receive. No local substitute or test double will count toward that gate. No eligible live provider access is configured. An optional Ollama installer attempt was canceled after the owner clarified this requirement; no local-model route was enabled and no model weights were downloaded.
+
+
+## External verification completed
+
+Implementation pushed to private aurorasoftware-labs/omnis_build_with_codex, branch codex/omnis-platform. Source commit d90dd75e850e35957cae414c3a8016f09f0d99fc passed GitHub CI run 48248890620: frontend build, backend Python 3.13.18 suite, source secret-pattern scan and actual Docker runner image/harness checks. Baseline and deliberately bad manual patch each failed 3 of 4 tests; manual correct patch passed 4 of 4. This is actual runner evidence, not a live AI repair or a provisioned web-app runner. See docs/CI_VERIFICATION.md.
+
+The user confirmed no saved Firebase JSON file is available. The generated cloud key is not configured in the app. scripts/configure_firebase.py is prepared to import the approved worker JSON, verify real Firestore access with an isolated temporary document and activate cloud storage only after that check succeeds. Render has been suggested but is not yet confirmed connected. No public app deployment or paid resource activation occurred.
+
+
+## Cloud runtime activated
+
+Replacement worker JSON was supplied from the owner's Downloads directory, validated for project omnis-asl and the restricted worker account, copied into ignored .omnis storage and activated only after a real Firestore connectivity check. The API was restarted successfully. scripts/check_cloud_workspace.py then exercised two actual Firebase email/password users through the running HTTP API against Firestore. Source indexing, preferences, evidence bundle consistency and foreign-owner run/export/cancellation denial passed. Cleanup removed only its own temporary users, runs, profiles and queue records. AI and repository execution were NOT_RUN in this check. Original SQLite history remains preserved.

@@ -1,0 +1,15 @@
+// OMNIS data model (server-owned):
+// runs/{uuid}: owner_uid, issue fields, workflow state, timestamps, audit head.
+// runs/{uuid}/events/{sequence}: append-only state event and SHA-256 chain.
+// runs/{uuid}/artifacts/{kind}: bounded evidence payload and SHA-256.
+// runs/{uuid}/agents/{uuid}, usage/{uuid}, approvals/{kind}: stage records.
+// profiles/{uid}: preferences; credentials/github: encrypted backend-only token.
+// owner_queues/{uid}: transactional quota counter.
+// All client CRUD is denied. The trusted API validates ownership and schemas;
+// Admin SDK credentials bypass Rules and must remain backend-only.
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  match /{document=**} { allow read, write: if false; }
+ }
+}

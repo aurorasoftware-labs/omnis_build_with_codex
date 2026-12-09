@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: omnis-api
+    runtime: docker
+    plan: free
+    branch: codex/omnis-platform
+    autoDeployTrigger: off
+    healthCheckPath: /api/health
+    envVars:
+      - key: OMNIS_ENVIRONMENT
+        value: production
+      - key: OMNIS_AUTH_MODE
+        value: firebase
+      - key: OMNIS_STORAGE_BACKEND
+        value: firestore
+      - key: OMNIS_FIREBASE_PROJECT_ID
+        value: omnis-asl
+      - key: OMNIS_FIREBASE_CREDENTIALS
+        value: /etc/secrets/firebase-service-account.json
+      - key: OMNIS_CREDENTIAL_KEY
+        generateValue: true
+      - key: OMNIS_SECURE_COOKIES
+        value: "true"
+      - key: OMNIS_DEMO_ENABLED
+        value: "true"
+      - key: OMNIS_DEMO_SIGNING_KEY
+        generateValue: true
+      - key: OMNIS_DEMO_ALLOW_MODELS
+        value: "false"
+      - key: OMNIS_ALLOWED_ORIGINS
+        value: ""
+      - key: OMNIS_SERVE_FRONTEND
+        value: "true"

@@ -1,0 +1,242 @@
+import asyncio
+import logging
+import inspect
+
+from backend.config import Settings
+from backend.contracts import ACTIVE_STATES, Diagnosis, NormalizedIssue, Plan, Repair, Review, State
+from backend.models import ModelProvider
+from backend.router import RouterProvider
+from backend.patching import prepare_patch, repaired_files
+from backend.proof import build_proof
+from backend.sandbox import configured_runner, RunnerUnavailable
+from backend.security import inspect_changes
+from backend.repository import fixture_index, github_index, safe_path
+from backend.storage import Conflict, Store
+from backend.model_settings import effective_settings, resolved_choice
+
+logger = logging.getLogger(__name__)
+
+
+def validate_citations(diagnosis: Diagnosis, index: dict):
+    files = {f["path"]: f for f in index["files"]}
+    for citation in diagnosis.evidence:
+        file = files.get(citation.path)
+        if file is None or citation.line > file["lines"]:
+            raise ValueError("Model cited a file or line that was not inspected. Diagnosis rejected.")
+
+
+def validate_plan(plan: Plan, index: dict):
+    paths = {f["path"] for f in index["files"]}
+    for change in plan.changes:
+        if not safe_path(change.path) or change.path not in paths:
+            raise ValueError("Plan targeted an unsafe or uninspected file. Plan rejected.")
+
+
+class Worker:
+    def __init__(self, store: Store, settings: Settings, provider: ModelProvider | None = None, runner=None):
+        self.store, self.settings = store, settings
+        self.provider = provider or RouterProvider(settings)
+        self.custom_provider = provider is not None
+        self.runner = runner or configured_runner(settings)
+
+    def context(self, run: dict, index: dict) -> dict:
+        import re
+        words = set(re.findall(r"[a-z_]{3,}", (run["title"] + " " + run["description"]).lower()))
+        def score(file):
+            text = (file["path"] + " " + " ".join(s["name"] for s in file["symbols"])).lower()
+            return sum(word in text for word in words) + (1 if file["path"].endswith(".py") else 0)
+        selected, size = [], 0
+        for file in sorted(index["files"], key=score, reverse=True):
+            if len(selected) >= 12 or size + len(file["content"].encode()) > 90000:
+                continue
+            selected.append(file)
+            size += len(file["content"].encode())
+        return {"issue": {"title": run["title"], "actual": run["description"], "expected": run["expected"],
+                          "reproduction_steps": run.get("reproduction_steps", ""), "logs": run.get("logs", "")},
+                "repository": {"revision": index["revision"], "partial_index": index["truncated"],
+                               "files": selected, "all_indexed_paths": [f["path"] for f in index["files"]]},
+                "test_status": "NOT_RUN"}
+
+    async def model_stage(self, run_id: str, stage: str, context: dict, schema):
+        execution = self.store.agent_start(run_id, stage)
+        try:
+            output, usage = await self.provider.generate(stage, context, schema)
+            self.store.usage(run_id, stage, self.settings.model_name, usage)
+            self.store.agent_finish(execution, "COMPLETED")
+            return output
+        except asyncio.CancelledError:
+            self.store.agent_finish(execution, "INTERRUPTED", "Backend interrupted the model request.")
+            raise
+        except Exception:
+            self.store.agent_finish(execution, "FAILED", "Model request or output validation failed.")
+            raise
+
+    async def action_stage(self, run_id, stage, action):
+        execution = self.store.agent_start(run_id, stage)
+        try:
+            output = action()
+            if inspect.isawaitable(output):
+                output = await output
+            self.store.agent_finish(execution, "COMPLETED")
+            return output
+        except asyncio.CancelledError:
+            self.store.agent_finish(execution, "INTERRUPTED", "Execution interrupted")
+            raise
+        except Exception:
+            self.store.agent_finish(execution, "FAILED", "Stage failed; inspect the workflow event and evidence")
+            raise
+
+    async def loop(self):
+        while True:
+            try:
+                pending = self.store.pending()
+                if pending:
+                    await self.process(pending[0]["id"])
+                else:
+                    await asyncio.sleep(0.5)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("Worker iteration failed")
+                await asyncio.sleep(1)
+
+    async def process(self, run_id: str):
+        run = self.store.get(run_id)
+        if not run:
+            return
+        if not self.custom_provider:
+            choice = run["artifacts"].get("model_routing", {}).get("data") or self.store.preferences(run["owner_uid"]).get("model_routing")
+            if choice:
+                try:
+                    if "model_routing" not in run["artifacts"]:
+                        choice = resolved_choice(self.settings, choice)
+                    selected = effective_settings(self.settings, choice)
+                except ValueError:
+                    self.store.transition(run_id, State(run["state"]), State.FAILED,
+                                          "Saved model selection is no longer available in this server's approved catalog.",
+                                          error="Model routing configuration changed. Review settings before creating a new investigation.")
+                    self.failure_proof(run_id)
+                    return
+                # Store only non-secret routing. Pin it once; account edits cannot
+                # change the provider after a plan has been investigated/approved.
+                if "model_routing" not in run["artifacts"]:
+                    self.store.artifact(run_id, "model_routing", choice)
+                scoped = Worker(self.store, selected, runner=self.runner)
+                await scoped._process(run_id)
+                return
+        await self._process(run_id)
+
+    async def _process(self, run_id: str):
+        try:
+            run = self.store.get(run_id)
+            if run["state"] == State.SANDBOX_INITIALIZATION:
+                await self.execute_repair(run_id)
+                return
+            if run["state"] == State.CREATED:
+                self.store.transition(run_id, State.CREATED, State.REPOSITORY_ANALYSIS,
+                                      "Reading source text and extracting Python symbols. Repository code is not executed.")
+                index = await self.action_stage(run_id, "repository", lambda: fixture_index() if run["source"] == "fixture" else self.index_github(run))
+                guest_paused = run["owner_uid"].startswith("demo-") and not self.settings.demo_allow_models
+                next_state = State.ISSUE_ANALYSIS if self.settings.model_ready and not guest_paused else State.AWAITING_CONFIGURATION
+                message = f"Indexed {len(index['files'])} files and {sum(len(f['symbols']) for f in index['files'])} symbols. "
+                message += ("Guest demo: source exploration is ready. Sign in for live AI investigation. No diagnosis or test results generated." if guest_paused else "Starting model investigation." if self.settings.model_ready else
+                            "AI investigation paused: no model key/name configured. No diagnosis or test results generated.")
+                self.store.transition(run_id, State.REPOSITORY_ANALYSIS, next_state, message, ("repository", index))
+                if next_state == State.AWAITING_CONFIGURATION:
+                    return
+            run = self.store.get(run_id)
+            if run["state"] != State.ISSUE_ANALYSIS:
+                return
+            index = run["artifacts"]["repository"]["data"]
+            context = self.context(run, index)
+            normalized = await self.model_stage(run_id, "issue", context, NormalizedIssue)
+            if any(path not in {f["path"] for f in index["files"]} for path in normalized.relevant_paths):
+                raise ValueError("Issue agent referenced an uninspected path.")
+            self.store.transition(run_id, State.ISSUE_ANALYSIS, State.DIAGNOSIS,
+                                  "Issue normalized. Requesting a source-backed diagnosis (prompt v2).", ("issue", normalized.model_dump()))
+            diagnosis = await self.model_stage(run_id, "diagnosis", {**context, "normalized_issue": normalized.model_dump()}, Diagnosis)
+            validate_citations(diagnosis, {"files": context["repository"]["files"]})
+            self.store.transition(run_id, State.DIAGNOSIS, State.REPAIR_PLANNING,
+                                  "Diagnosis schema and source locations validated. Root cause remains an AI hypothesis until tested.",
+                                  ("diagnosis", diagnosis.model_dump()))
+            plan = await self.model_stage(run_id, "plan", {**context, "diagnosis": diagnosis.model_dump()}, Plan)
+            validate_plan(plan, {"files": context["repository"]["files"]})
+            self.store.transition(run_id, State.REPAIR_PLANNING, State.AWAITING_APPROVAL,
+                                  "Repair plan ready. Human approval is required. No files have been modified.", ("plan", plan.model_dump()))
+        except Conflict:
+            # Cancellation invalidates any result still in flight.
+            return
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            run = self.store.get(run_id)
+            if run and run["state"] in ACTIVE_STATES:
+                # Only our own validation errors are exposed; transport/provider bodies
+                # may contain credentials or source and must not appear in the UI.
+                message = str(exc) if type(exc) is ValueError else "Investigation failed. Check connectivity and backend configuration; no unvalidated result was accepted."
+                try:
+                    self.store.transition(run_id, State(run["state"]), State.FAILED, message, error=message)
+                except Conflict:
+                    pass
+                self.failure_proof(run_id)
+
+    def failure_proof(self, run_id):
+        run = self.store.get(run_id)
+        if run and "proof" not in run["artifacts"]:
+            proof = build_proof(run)
+            if run["state"] == State.FAILED:
+                proof["verification_status"] = "FAILED"
+                proof["concerns"].append(run["error"] or "Workflow failed before full verification.")
+            self.store.artifact(run_id, "proof", proof)
+
+    async def index_github(self, run):
+        from backend.integrations import GitHub
+        from pydantic import SecretStr
+        token = GitHub(self.store, self.settings).token(run["owner_uid"])
+        return await github_index(run["repository"], run["branch"], self.settings.model_copy(update={"github_token": SecretStr(token)}))
+
+    async def execute_repair(self, run_id):
+        run = self.store.get(run_id)
+        ready = await self.runner.availability()
+        if not ready["available"]:
+            self.store.transition(run_id, State.SANDBOX_INITIALIZATION, State.AWAITING_SANDBOX, ready["reason"])
+            return
+        index = run["artifacts"]["repository"]["data"]
+        plan = run["artifacts"]["plan"]["data"]
+        self.store.transition(run_id, State.SANDBOX_INITIALIZATION, State.BASELINE_TEST_EXECUTION,
+                              "Restricted Docker runner ready. Executing preserved baseline tests before any changes.")
+        cancelled = lambda: self.store.get(run_id)["state"] == State.CANCELLED
+        baseline = await self.action_stage(run_id, "testing_baseline", lambda: self.runner.execute(index["files"], cancelled))
+        self.store.transition(run_id, State.BASELINE_TEST_EXECUTION, State.REPAIR_EXECUTION,
+                              f"Baseline captured: exit {baseline['exit_code']}, {baseline['counts']['tests']} tests. Requesting approved source replacements.",
+                              ("baseline_tests", baseline))
+        context = self.context(run, index)
+        context.update({"approved_plan": plan, "diagnosis": run["artifacts"]["diagnosis"]["data"],
+                        "baseline_tests": {**baseline, "stdout": baseline["stdout"][-12000:]}})
+        repair = await self.model_stage(run_id, "repair", context, Repair)
+        patch = prepare_patch(index, plan, repair)
+        self.store.transition(run_id, State.REPAIR_EXECUTION, State.TEST_EXECUTION,
+                              f"Validated targeted patch for {len(patch['changes'])} files. Shared repository is unchanged. Running patched snapshot in Docker.", ("patch", patch))
+        tests = await self.action_stage(run_id, "testing", lambda: self.runner.execute(repaired_files(index, patch), cancelled))
+        self.store.transition(run_id, State.TEST_EXECUTION, State.SECURITY_ANALYSIS,
+                              f"Post-change execution captured: exit {tests['exit_code']}, {tests['counts']['tests']} tests. Inspecting changed source.", ("tests", tests))
+        security = await self.action_stage(run_id, "security", lambda: inspect_changes(patch))
+        self.store.transition(run_id, State.SECURITY_ANALYSIS, State.INDEPENDENT_REVIEW,
+                              f"Scoped static checks complete: {len(security['findings'])} findings. Requesting independent fresh-context review.", ("security", security))
+        # Fresh context: deliberately omit repair reasoning and diagnosis claims.
+        # Supply objective issue/source/patch/execution evidence to the reviewer.
+        review_context = self.context(run, index)
+        review_context.update({"actual_patch": {"diff": patch["diff"], "patch_sha256": patch["patch_sha256"], "changed_files": [c["path"] for c in patch["changes"]]},
+                               "baseline": {**baseline, "stdout": baseline["stdout"][-16000:]},
+                               "post_change_tests": {**tests, "stdout": tests["stdout"][-16000:]},
+                               "security": security, "test_status": "EXECUTED: inspect captured results, do not assume success"})
+        review = await self.model_stage(run_id, "review", review_context, Review)
+        review_data = {**review.model_dump(), "context_independence": "Fresh request; repair reasoning and diagnostic conclusions omitted.",
+                       "reviewer_provider": self.settings.reviewer_provider or self.settings.provider}
+        self.store.transition(run_id, State.INDEPENDENT_REVIEW, State.REPAIR_PROOF_GENERATION,
+                              "Independent review recorded. Applying deterministic evidence and verification rules.", ("review", review_data))
+        proof = await self.action_stage(run_id, "proof", lambda: build_proof(self.store.get(run_id)))
+        verified = proof["verification_status"] in {"VERIFIED", "VERIFIED_WITH_WARNINGS"}
+        self.store.transition(run_id, State.REPAIR_PROOF_GENERATION,
+                              State.AWAITING_RELEASE_APPROVAL if verified else State.COMPLETED,
+                              f"Repair Proof generated: {proof['verification_status']}. " + ("Owner release approval required." if verified else "No release is permitted for this outcome."), ("proof", proof))

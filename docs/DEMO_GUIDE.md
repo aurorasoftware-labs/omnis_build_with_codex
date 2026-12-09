@@ -1,0 +1,38 @@
+# Demonstration and submission
+
+Do not present policy-unit-test doubles as live AI or Docker results. No live autonomous repair is established until a real model and real isolated execution have completed the workflow.
+
+## Preflight
+
+1. Confirm working model keys/quota and provider names; keep keys in .env or deployment secrets.
+2. Confirm `docker version` includes an actual server, or configure the dedicated remote runner.
+3. Build the trusted runner image and run `python -m scripts.check_runner` inside the project virtual environment. This checks manually authored good/bad patches; it does not demonstrate autonomous reasoning.
+4. Confirm Firebase runtime credentials and owner isolation, or clearly label local/emulator mode.
+5. Run the ordinary test suite, the explicit Firebase emulator tests and frontend build. Record actual outcomes in TESTING.md.
+
+## Successful repair
+
+1. Sign in and choose the bundled checkout fixture or its real GitHub equivalent.
+2. Submit the percentage-discount issue with actual/expected behavior.
+3. Inspect source, architecture/symbol references, issue normalization and diagnosis.
+4. Review risks, test plan and the exact source-bound repair plan. Approve it.
+5. Show captured failing baseline tests, generated patch and post-change results.
+6. Inspect scoped security findings and the independent review.
+7. Open Repair Proof: demonstrate its status, artifact hashes, audit history and remaining concerns.
+8. Download JSON, HTML and the actual diff. Prepare release only after separate approval.
+
+## Rejected repair
+
+Use the checkout regression cases: a patch that returns a constant basket total may fix the reported example while breaking zero-discount, empty-basket and full-discount behavior. A real bad patch must fail checks and remain REJECTED. The dedicated runner smoke script contains a clearly labeled manually authored bad patch for harness verification; the final product demo should capture an actual failed/rejected workflow, not fabricate an AI response.
+
+## Presentation outline
+
+- Problem: code generation can make unsupported correctness claims.
+- OMNIS: understand, investigate, plan, repair, verify, review and prove.
+- Architecture: React/FastAPI, Firebase Auth/Firestore, persistent stages, separate Docker runner.
+- Live repair: source-backed diagnosis, owner approval, actual diff and test comparison.
+- Trust: reviewer independence, failure rejection, scoped security and hashes without claiming signatures.
+- Evidence: downloadable proof and reproducible verification commands.
+- Honest limits: supported Python profile, bounded/possibly partial indexing, limited static checks, infrastructure/quota dependencies.
+
+Prepare a recording of an actual successful run as a labeled backup only after that run exists. Record a rejected run too. Feature freeze is December 14; submission is December 15, 2026.
