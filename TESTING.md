@@ -1,3 +1,7 @@
+# Packaging correction — December 10
+
+GitHub run 48456678530: backend tests, trusted Python/Daytona image builds and actual Docker/HTTPS isolation passed. Frontend build and API image build passed, but the packaged-manifest import check failed because the API Dockerfile omitted the newly whitelisted `scripts/check_polyglot.py`. Added that explicit COPY; runner snapshot inputs are unchanged by this packaging correction. Final CI result pending.
+
 # Additional December 10 checks
 
 - `python -m pytest -o addopts='' -q backend/tests/test_repair.py backend/tests/test_evidence_bundle.py`: 30 passed after protected polyglot test/config paths and language-specific proof gating.

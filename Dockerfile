@@ -18,6 +18,7 @@ COPY backend /app/backend
 COPY fixtures /app/fixtures
 COPY runner /app/runner
 COPY scripts/daytona_execute.py /app/scripts/daytona_execute.py
+COPY scripts/check_polyglot.py /app/scripts/check_polyglot.py
 COPY deploy/daytona /app/deploy/daytona
 COPY --from=frontend /build/dist /app/dist
 RUN mkdir -p /app/.omnis && chown -R omnis:omnis /app/.omnis
