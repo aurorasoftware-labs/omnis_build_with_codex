@@ -160,6 +160,14 @@ class Worker:
                 return
             index = run["artifacts"]["repository"]["data"]
             context = self.context(run, index)
+            if run['artifacts'].get('inspection_request', {}).get('data', {}).get('mode') == 'automatic':
+                from backend.discovery import Discovery, validate_discovery
+                discovery = await self.model_stage(run_id, 'discovery', context, Discovery)
+                validate_discovery(discovery, context['repository']['files'])
+                self.store.artifact(run_id, 'discovery', discovery.model_dump())
+                if discovery.candidate is None:
+                    raise ValueError('Automatic discovery found no supported repair target in the captured context. No repair plan was created. This is not a bug-free guarantee.')
+                context['discovery_hypothesis'] = discovery.candidate.model_dump()
             normalized = await self.model_stage(run_id, "issue", context, NormalizedIssue)
             if any(path not in {f["path"] for f in index["files"]} for path in normalized.relevant_paths):
                 raise ValueError("Issue agent referenced an uninspected path.")
@@ -212,6 +220,11 @@ class Worker:
         run = self.store.get(run_id)
         index = run['artifacts']['repository']['data']
         plan_paths = [change['path'] for change in run['artifacts']['plan']['data']['changes']]
+        supported = {'py', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'java', 'kt', 'kts', 'c', 'h', 'cpp', 'cc', 'cxx', 'hpp', 'rs', 'go', 'r', 'html', 'css'}
+        if self.settings.runner_image == 'omnis-runner:polyglot-v1' and any(path.rsplit('.', 1)[-1].lower() not in supported for path in plan_paths):
+            self.store.transition(run_id, State.SANDBOX_INITIALIZATION, State.AWAITING_SANDBOX,
+                                  'No installed execution profile matches every changed file. Flutter/Dart is deferred; source investigation and proposal exports remain available.')
+            return
         if self.settings.runner_image != 'omnis-runner:polyglot-v1' and (not any(f['path'].endswith('.py') for f in index['files']) or any(not path.endswith('.py') for path in plan_paths)):
             self.store.transition(run_id, State.SANDBOX_INITIALIZATION, State.AWAITING_SANDBOX,
                                   'Source investigation is available. Verified execution requires a matching language runner; the current isolated execution profile is Python/pytest.')

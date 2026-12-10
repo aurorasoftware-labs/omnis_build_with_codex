@@ -43,9 +43,15 @@ services:
         value: daytona
       - key: OMNIS_RUNNER_ENABLED
         value: "true"
+      - key: OMNIS_RUNNER_IMAGE
+        value: omnis-runner:polyglot-v1
+      - key: OMNIS_RUNNER_MEMORY_MB
+        value: "1536"
+      - key: OMNIS_RUNNER_TIMEOUT
+        value: "180"
       - key: OMNIS_DAYTONA_REGION
         value: eu
       - key: OMNIS_DAYTONA_SNAPSHOT
-        value: omnis-docker-dec12c170851ff601806
+        value: omnis-docker-708f42599edf18e730c9
       - key: OMNIS_DAYTONA_API_KEY
         sync: false

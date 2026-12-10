@@ -9,12 +9,12 @@ import time
 from uuid import uuid4
 
 from backend.config import ROOT, Settings
-from backend.daytona_snapshot import snapshot_name, stage_context
-from backend.daytona_runner import sdk_client
+from backend.daytona_snapshot import snapshot_name, stage_context, trusted_manifest, BUILD_FILES
+from backend.daytona_runner import sdk_client, START_DOCKER
 
 
-async def provision(settings):
-    from daytona.v0 import CreateSandboxFromImageParams, Image, Resources
+async def provision(settings, reuse_cache=False):
+    from daytona.v0 import CreateSandboxFromImageParams, CreateSandboxFromSnapshotParams, Image, Resources
     if not settings.daytona_api_key.get_secret_value():
         raise SystemExit("BLOCKED: provider-account operator credentials are not configured. No sandbox was created.")
     name = "omnis-bootstrap-" + uuid4().hex
@@ -50,13 +50,26 @@ async def provision(settings):
                 context = Path(temporary)
                 stage_context(context)
                 progress("creating_cloud_host")
-                params = CreateSandboxFromImageParams(image=Image.from_dockerfile(context / "Dockerfile", strict_context=True),
+                cache = json.loads((ROOT / '.omnis' / 'daytona-build-cache.json').read_text()) if reuse_cache else None
+                if cache and not re.fullmatch(r'omnis-build-cache-[a-f0-9]{20}', cache['snapshot']):
+                    raise ValueError('Invalid local trusted build-cache identity')
+                params = CreateSandboxFromSnapshotParams(snapshot=cache['snapshot'],
+                    name=name, target=settings.daytona_region, os_user='root', public=False, env_vars={}, secrets={},
+                    network_block_all=False, ephemeral=True, auto_stop_interval=3, ttl_minutes=35,
+                    labels={'application':'omnis','purpose':'trusted-bootstrap'}) if cache else CreateSandboxFromImageParams(image=Image.from_dockerfile(context / "Dockerfile", strict_context=True),
                     name=name, target=settings.daytona_region, resources=Resources(cpu=2, memory=4, disk=10),
                     os_user="root", public=False, env_vars={}, secrets={}, network_block_all=False,
                     ephemeral=True, auto_stop_interval=3, ttl_minutes=35,
                     labels={"application": "omnis", "purpose": "trusted-bootstrap"})
                 sandbox = await client.v0.create(params, timeout=600)
                 record["sandbox_id"] = sandbox.id
+                if cache:
+                    previous = await sandbox.process.exec('cat /opt/omnis/trusted-manifest.json', timeout=10)
+                    if previous.exit_code or json.loads(previous.result) != cache['manifest']:
+                        raise ValueError('Build cache identity does not match its local journal')
+                    for relative in (*BUILD_FILES, 'trusted-manifest.json'):
+                        await sandbox.fs.upload_file((context / relative).read_bytes(), '/opt/omnis/' + relative, timeout=20)
+                    await sandbox.process.exec(START_DOCKER, timeout=10)
             progress("waiting_for_docker")
             deadline = time.monotonic() + 60
             while True:
@@ -81,6 +94,11 @@ async def provision(settings):
                 journal.write_text(json.dumps(record, indent=2), encoding='utf-8')
                 raise RuntimeError("Trusted inner runner build failed")
             if polyglot:
+                if not reuse_cache:
+                    cache_name = 'omnis-build-cache-' + snapshot_name().removeprefix('omnis-docker-')
+                    progress('capturing_private_build_cache')
+                    await sandbox.create_snapshot(cache_name, timeout=180)
+                    (ROOT / '.omnis' / 'daytona-build-cache.json').write_text(json.dumps({'snapshot': cache_name, 'manifest': trusted_manifest()}))
                 progress('checking_language_profiles')
                 acceptance = await sandbox.process.exec('python -m scripts.check_polyglot', cwd='/opt/omnis', timeout=600)
                 record['profile_acceptance'] = {'exit_code': acceptance.exit_code, 'output': acceptance.result[-12000:]}
@@ -112,6 +130,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage-only", type=Path, help="Write only whitelisted build inputs; no cloud calls")
     parser.add_argument("--use-free-credits", action="store_true", help="Explicitly permit trusted cloud provisioning using available credits")
+    parser.add_argument('--reuse-build-cache', action='store_true', help='Restore only the journaled private trusted build cache, verify its manifest and upload the reviewed whitelist')
     args = parser.parse_args()
     if args.stage_only:
         destination = args.stage_only.resolve()
@@ -122,7 +141,7 @@ def main():
         print("Staged trusted context only. Snapshot: " + snapshot_name())
     elif args.use_free_credits:
         try:
-            asyncio.run(provision(Settings()))
+            asyncio.run(provision(Settings(), reuse_cache=args.reuse_build_cache))
         except Exception:
             raise SystemExit("Cloud snapshot provisioning failed. No execution readiness is claimed; inspect the provider dashboard without sharing credentials.") from None
     else:

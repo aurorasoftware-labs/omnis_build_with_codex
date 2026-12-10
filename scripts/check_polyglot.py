@@ -8,6 +8,7 @@ from backend.config import ROOT, Settings
 from backend.sandbox import DockerRunner
 
 FIXTURES = {
+ 'python': {'maths.py': 'def add(a,b): return a+b\n', 'test_maths.py': 'from maths import add\ndef test_add(): assert add(2,3)==5\n'},
  'javascript': {'math.js': 'exports.add = (a,b) => a + b;\n', 'test_math.js': "const {test}=require('node:test');const assert=require('node:assert/strict');test('addition',()=>assert.equal(require('./math').add(2,3),5));\n"},
  'typescript': {'math.ts': 'export const add = (a: number,b: number):number => a+b;\n', 'test_math.ts': "import {test} from 'node:test';import assert from 'node:assert/strict';import {add} from './math.js';test('addition',()=>assert.equal(add(2,3),5));\n"},
  'java': {'Maths.java': 'public class Maths { public static int add(int a,int b) {return a+b;} }', 'MathsTest.java': 'import org.junit.jupiter.api.Test;import static org.junit.jupiter.api.Assertions.*;class MathsTest {@Test void adds(){assertEquals(5,Maths.add(2,3));}}'},
@@ -18,7 +19,6 @@ FIXTURES = {
  'go': {'math.go': 'package maths\nfunc Add(a,b int)int{return a+b}', 'math_test.go': 'package maths\nimport "testing"\nfunc TestAdd(t *testing.T){if Add(2,3)!=5{t.Fatal("wrong sum")}}'},
  'r': {'math.R': 'add <- function(a,b) a+b\n', 'test_math.R': 'source("math.R");stopifnot(add(2,3)==5)\n'},
  'html-css': {'index.html': '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Example</title></head><body><h1>Example</h1></body></html>', 'styles.css': 'body { color: #123456; }'},
- 'flutter': {'pubspec.yaml': "name: omnis_check\nenvironment:\n  sdk: '>=3.10.0 <4.0.0'\ndependencies:\n  flutter:\n    sdk: flutter\ndev_dependencies:\n  flutter_test:\n    sdk: flutter\n", 'lib/math.dart': 'int add(int a,int b)=>a+b;', 'test/math_test.dart': "import 'package:flutter_test/flutter_test.dart';import 'package:omnis_check/math.dart';void main(){test('addition',(){expect(add(2,3),5);});}"},
 }
 
 
@@ -26,7 +26,13 @@ async def main():
     settings = Settings(_env_file=None, runner_enabled=True, runner_image='omnis-runner:polyglot-v1', runner_memory_mb=1536, runner_timeout=180)
     runner, reports = DockerRunner(settings), {}
     for language, content in FIXTURES.items():
-        report = await runner.execute([{'path': path, 'content': value} for path, value in content.items()])
+        try:
+            report = await runner.execute([{'path': path, 'content': value} for path, value in content.items()])
+        except Exception:
+            # This helper only submits the tiny public fixtures above, not user code.
+            error = ROOT / '.omnis' / 'runner-controller-error.json'
+            if error.exists(): print(error.read_text()[-14000:], flush=True)
+            raise
         reports[language] = report
         print(json.dumps({'profile': language, 'exit_code': report['exit_code'], 'counts': report['counts'], 'build_passed': report['build']['passed']}), flush=True)
         output = ROOT / '.omnis' / 'polyglot-acceptance.json'

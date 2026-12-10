@@ -30,7 +30,6 @@ def profiles(paths):
     if '.rs' in suffixes: result.append('rust')
     if '.go' in suffixes: result.append('go')
     if '.r' in suffixes: result.append('r')
-    if '.dart' in suffixes: result.append('flutter' if any(Path(p).name == 'pubspec.yaml' for p in paths) else 'dart')
     if suffixes & {'.html', '.css'}: result.append('html-css')
     return result
 
@@ -92,6 +91,9 @@ def run_profile(profile, files):
             counts = report['counts']; result['exit_code'] = report['exit_code']
             result['stdout'] = report['stdout']; result['timed_out'] |= report['timed_out']; result['output_truncated'] |= report['output_truncated']
             result['build_passed'] = report['build']['passed']
+            if result['exit_code'] == 5 and counts['tests'] == 0 and report['build']['passed']:
+                result['exit_code'] = 0
+                result['build_only'] = True
         except (ValueError, KeyError): result['exit_code'] = 1
     elif profile in {'javascript', 'typescript'}:
         sources = selected('.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx')
@@ -160,26 +162,6 @@ def run_profile(profile, files):
             if re.search(r'(?:^test[_.-]|[._-]test\.)', path.name, re.I) or 'tests' in path.parts:
                 result = run(['Rscript', '--vanilla', str(path)])
                 counts['tests'] += 1; counts['failures'] += int(result['exit_code'] != 0)
-    elif profile in {'flutter', 'dart'}:
-        project = target / 'project'; shutil.copytree(WORK, project, dirs_exist_ok=True)
-        cache = target / 'pub-cache'; shutil.copytree('/opt/pub-cache', cache, dirs_exist_ok=True)
-        env = {'PUB_CACHE': str(cache), 'FLUTTER_ALREADY_LOCKED': 'true', 'FLUTTER_SUPPRESS_ANALYTICS': 'true'}
-        manifests = list(project.rglob('pubspec.yaml'))
-        if not manifests:
-            run(['dart', 'analyze', str(project)], cwd=project, env=env)
-        for manifest in manifests[:4]:
-            cwd = manifest.parent
-            tool = 'flutter' if re.search(r'\bsdk:\s*flutter\b', manifest.read_text()) else 'dart'
-            resolved = run([tool, 'pub', 'get', '--offline'], cwd=cwd, env=env)
-            if resolved['exit_code']: continue
-            run([tool, 'analyze', '--no-pub'] if tool == 'flutter' else [tool, 'analyze'], cwd=cwd, env=env)
-            if (cwd / 'test').exists():
-                result = run([tool, 'test', '--machine', '--no-pub'] if tool == 'flutter' else [tool, 'test', '--reporter=json'], cwd=cwd, env=env)
-                for line in result['stdout'].splitlines():
-                    try: event = json.loads(line)
-                    except ValueError: continue
-                    if event.get('type') == 'testDone':
-                        counts['tests'] += 1; counts['skipped'] += int(bool(event.get('skipped'))); counts['failures'] += int(event.get('result') in {'failure', 'error'})
     elif profile == 'html-css':
         run(['node', '/opt/omnis/webcheck.cjs', *selected('.html', '.css')])
         # Validation is build evidence, never invented browser behavior tests.

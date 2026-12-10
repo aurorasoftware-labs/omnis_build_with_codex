@@ -40,6 +40,8 @@ export type Run = RunSummary & {
   usage: { stage: string; model: string; input_tokens: number | null; output_tokens: number | null; created_at: string }[];
 };
 export type Capabilities = {
+  account_model_keys_required?: boolean;
+  execution_profiles?: string[];
   demo?: boolean; demo_live_models?: boolean;
   mode: string; persistence: string; model_configured: boolean; model_name: string | null;
   sandbox_execution: boolean; supabase_auth: boolean; notice: string;

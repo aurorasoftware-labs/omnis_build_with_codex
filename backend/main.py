@@ -216,13 +216,14 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         choice = store.preferences(principal.uid).get("model_routing") or {}
         selected = effective_settings(account_settings(store, settings, principal.uid), choice)
         return {"mode": settings.auth_mode, "persistence": "Cloud Firestore" if settings.storage_backend == "firestore" else "SQLite (local development)",
+                "account_model_keys_required": True,
                 "repository_indexing": True, "github_ingestion": not principal.is_demo,
                 "model_configured": selected.model_ready and (not principal.is_demo or settings.demo_allow_models),
                 "demo": principal.is_demo, "demo_live_models": False,
                 "model_name": {"gemini": selected.gemini_model, "groq": selected.groq_model, "openrouter": selected.openrouter_model, "compatible": selected.model_name}.get(selected.provider),
                 "provider": selected.provider, "sandbox_execution": settings.runner_enabled or bool(settings.remote_runner_url),
                 "runner": await runner.availability(), "independent_review": True, "repair_pipeline": True,
-                "execution_profiles": ['Python', 'JavaScript', 'TypeScript', 'Java', 'Kotlin', 'C', 'C++', 'Rust', 'Go', 'R', 'Dart', 'Flutter', 'HTML/CSS validation'] if settings.runner_image == 'omnis-runner:polyglot-v1' else ['Python/pytest'],
+                "execution_profiles": ['Python', 'JavaScript', 'TypeScript', 'Java', 'Kotlin', 'C', 'C++', 'Rust', 'Go', 'R', 'HTML/CSS validation'] if settings.runner_image == 'omnis-runner:polyglot-v1' else ['Python/pytest'],
                 "firebase_auth": settings.auth_mode == "firebase", "supabase_auth": False,
                 "github_release_enabled": settings.allow_github_release and not principal.is_demo,
                 "github_connected": github.status(principal.uid)["connected"] if not principal.is_demo else False,

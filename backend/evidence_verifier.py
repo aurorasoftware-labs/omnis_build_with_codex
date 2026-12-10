@@ -4,10 +4,12 @@ This module is also included unchanged as verify.py in downloadable bundles.
 It never imports or executes captured repository source.
 """
 import argparse
+import ast
 import hashlib
 import json
 from pathlib import Path
 import sys
+import re
 
 
 def digest(value):
@@ -23,6 +25,25 @@ def audit_valid(run: dict) -> bool:
             return False
         previous = event["event_hash"]
     return True
+
+
+def protected_code_changed(path, before, after):
+    """Conservatively preserve recognized inline tests without executing source."""
+    if path.endswith('.rs'):
+        marker = re.compile(r'#\[\s*cfg\s*\(\s*test\s*\)\s*\]')
+        original, replacement = marker.search(before), marker.search(after)
+        if original:
+            return not replacement or before[original.start():] != after[replacement.start():]
+        if re.search(r'#\[\s*test\s*\]', before):
+            return before != after
+    if path.endswith('.py'):
+        try:
+            def tests(source):
+                return [ast.dump(node, include_attributes=False) for node in ast.walk(ast.parse(source)) if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith('test_')]
+            return tests(before) != tests(after)
+        except SyntaxError:
+            return bool(re.search(r'\b(?:async\s+)?def\s+test_', before)) and before != after
+    return False
 
 
 def evaluate(run: dict) -> tuple[str, list[str]]:
@@ -144,8 +165,8 @@ def verify_record(record: dict) -> dict:
                     errors.append("Patch changes an unapproved, duplicate or protected path: " + path)
                 elif change["before"] != source["content"] or change["before_sha256"] != source["sha256"]:
                     errors.append("Patch original source mismatch: " + path)
-                if source and path.endswith('.rs') and '#[cfg(test)]' in source['content'] and source['content'].partition('#[cfg(test)]')[2] != change['after'].partition('#[cfg(test)]')[2]:
-                    errors.append('Patch modified a protected Rust inline test module: ' + path)
+                if source and protected_code_changed(path, source['content'], change['after']):
+                    errors.append('Patch modified recognized protected inline tests: ' + path)
                 if hashlib.sha256(change["after"].encode()).hexdigest() != change["after_sha256"]:
                     errors.append("Patch replacement checksum mismatch: " + path)
                 changed.add(path)

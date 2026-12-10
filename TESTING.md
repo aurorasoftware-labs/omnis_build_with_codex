@@ -1,3 +1,29 @@
+# Flutter deferral and retained language evidence
+
+Owner explicitly deferred Flutter/Dart. The active build process was stopped; host a05c23d2-6eb6-41af-b223-1e6689338bbc deletion was confirmed by the exact-name check and provider delete completion. Earlier snapshot build 3224ec1bb59c1d47b8cb reached actual language acceptance: JavaScript, TypeScript, Java, Kotlin, C, C++, Rust, Go and R each passed one executed fixture test; HTML/CSS validation passed with zero behavior-test counts. Flutter returned no completed valid report, so no Flutter acceptance is claimed. Final non-Flutter build is in progress.
+
+Automatic discovery now accepts a null candidate; its focused unit check passed and confirms no plan, patch or tests are fabricated when no supported defect is found. Recognized Python inline test AST and Rust cfg(test) preservation checks passed without executing captured repository code.
+
+# Flutter offline package-resolution correction
+
+The documented mirror attempt also reached its bounded setup deadline (exit 124); its temporary host deletion was confirmed. Research found Flutter issue 193422 describing the exact missing flutter_tools package_config.json problem in SDK archives. The build now preloads the SDK-bundled package archives, checks/loads any missing hosted dependencies against the vendor lockfile hashes, and generates the tool package config with `dart pub get --offline --enforce-lockfile`. No repository source or model key enters this bootstrap. Actual acceptance remains pending.
+
+# Flutter package connectivity
+
+The corrected archive extraction passed and Flutter config ran, but the third build failed with exit 69 / socket error accessing pub.dev for Flutter's own test dependency. Temporary host deletion is confirmed. Both pub.dev and Flutter's documented pub.flutter-io.cn mirror returned HTTP 200 from the operator network. Configured the documented mirror for public image-build dependencies, retaining offline execution and the official archive checksum. No language runtime acceptance is claimed from these build failures.
+
+# Prebuilt SDK packaging correction
+
+The second cloud attempt downloaded Flutter 3.50.1 successfully and passed its official archive SHA-256 check. It then failed the Git revision check because the archive retained vendor file ownership and safe.directory was configured afterward. Corrected extraction to --no-same-owner and configured the single vendor SDK path before checking its pinned revision. No language/profile acceptance was claimed from this failed build.
+
+# Polyglot bootstrap attempt — December 10
+
+The first actual cloud image build reached Flutter source bootstrap and stalled in `dart pub upgrade --suppress-analytics`; it ended with DaytonaProcessExecutionTimeoutError after the bounded build deadline. Host 12e7f491-0287-4a59-9b16-532e741ea005 deletion is confirmed. No language acceptance or production snapshot was claimed. Changed to Flutter's official prebuilt 3.50.1 archive, SHA-256 verified against its official releases_linux.json, and an explicit bounded executable temporary build mount inside the nonroot/no-network container. The corrected attempt is in progress.
+
+# Corrected CI packaging result
+
+GitHub Actions run 48457043309 at 03457a2216d4bf1602e61cf9d317ff8acae2759a completed SUCCESS after the explicit API-image COPY correction. This covers the frontend/API image, packaged trusted-manifest import and existing backend/Python runner checks. It does not build or validate the separate polyglot toolchain image.
+
 # Packaging correction — December 10
 
 GitHub run 48456678530: backend tests, trusted Python/Daytona image builds and actual Docker/HTTPS isolation passed. Frontend build and API image build passed, but the packaged-manifest import check failed because the API Dockerfile omitted the newly whitelisted `scripts/check_polyglot.py`. Added that explicit COPY; runner snapshot inputs are unchanged by this packaging correction. Final CI result pending.

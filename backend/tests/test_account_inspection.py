@@ -15,6 +15,9 @@ from backend.repository import source_record
 from backend.router import RouterProvider
 from backend.storage import Store
 from backend.tests.test_repair import settings, completed_run
+from backend.tests.test_repair import PipelineProvider
+from backend.tests.test_workflow import REQUEST
+from backend.worker import Worker
 from backend.storage import digest
 from backend.evidence_verifier import evaluate
 
@@ -92,3 +95,17 @@ def test_another_language_passing_cannot_verify_an_untested_changed_profile(sett
                                            {'profile': 'javascript', 'counts': {'tests': 8, 'skipped': 0}}])
     evidence['sha256'] = digest(evidence['data'])
     assert evaluate(run)[0] == 'PARTIALLY_VERIFIED'
+
+
+def test_automatic_discovery_can_stop_without_inventing_a_repair(settings):
+    class NoCandidate(PipelineProvider):
+        async def generate(self, stage, context, schema):
+            assert stage == 'discovery'
+            return schema(summary='No supported defect established by this isolated test double.', candidate=None), {}
+    store = Store(settings.database_path); store.initialize()
+    run_id = store.create(REQUEST)
+    store.artifact(run_id, 'inspection_request', {'mode': 'automatic'})
+    asyncio.run(Worker(store, settings, provider=NoCandidate()).process(run_id))
+    run = store.get(run_id)
+    assert run['state'] == 'FAILED' and 'no supported repair target' in run['error']
+    assert 'plan' not in run['artifacts'] and 'tests' not in run['artifacts'] and 'patch' not in run['artifacts']

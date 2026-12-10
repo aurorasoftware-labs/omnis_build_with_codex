@@ -1,6 +1,12 @@
+# Owner scope update — December 10
+
+Flutter/Dart execution is explicitly deferred by the owner. Its active build was stopped and its exact temporary host deletion confirmed. Source text inspection remains available. The release image includes Python, JavaScript/TypeScript, Java/Kotlin, C/C++, Rust, Go, R and HTML/CSS validation. Actual earlier container acceptance passed JavaScript, TypeScript, Java, Kotlin, C, C++, Rust, Go and R with one executed fixture test each, and HTML/CSS static validation with zero invented tests. The final non-Flutter snapshot build/activation is in progress. The owner explicitly requested pushing to main.
+
 # Current update — December 10, 2026
 
 Implemented after the earlier verified Python case: redesigned dashboard, light default/dark/system themes, dedicated My profile and My AI keys pages, required registration name/organisation, owner-scoped profile updates, encrypted per-account Gemini/Groq/OpenRouter credentials, no operator-key fallback, recursive source inspection and opt-in automatic PR/verified fast-forward publication. Static automatic findings are distinguished from AI hypotheses and execution evidence.
+
+GitHub CI backend job 148846417457 passed 97 tests (3 optional emulator tests skipped), both trusted image/controller checks and actual Python Docker/HTTPS isolation. The API-image manifest packaging omission found in the frontend job was corrected in 03457a2; final CI is pending.
 
 Focused local validation: 55 backend boundary/model/profile/publication checks passed; frontend production build passed; source-secret scan passed. Initial new-test expectations exposed routing selection/pinning assumptions; fixed and focused checks passed. Earlier full run had 95 passes/3 optional skips/1 routing-pinning failure, corrected subsequently. No new live model calls were made. Registration/profile browser controls were exercised against local SQLite, not yet a new cloud profile acceptance. GitHub automatic publication is implemented/tested with isolated doubles but has no live PR/merge acceptance yet.
 

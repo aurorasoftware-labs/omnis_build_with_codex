@@ -129,3 +129,7 @@ Automatic repository inspection accepts bounded UTF-8 source recursively, record
 The owner additionally requested common-language execution including Flutter and R. Add a separate trusted polyglot image, larger bounded in-container resources and fixed compiler/test drivers; retain the original lightweight Python image and its historical evidence. No automatic dependency network access, arbitrary build hooks, signing or mobile-device provisioning. Actual toolchain acceptance must precede production activation. HTML/CSS static validation cannot create executed behavior-test counts.
 
 Automatic publication remains per-run opt-in, bound to owner/repository/base/source/plan. A clean verified proof and GitHub branch/check conditions gate a non-force fast-forward. A failed or blocked external write is recorded rather than silently retried.
+
+## Owner deferred Flutter — December 10
+
+After public-package setup and runtime cache issues, the owner asked to leave Flutter out. Remove Flutter/Dart tools and advertised execution profiles from this release, stop and delete its exact active build host, and retain only the requested remaining compiler/test profiles. Keep source text/syntax highlighting available without claiming Flutter execution. Finish and push main rather than continuing Flutter setup.

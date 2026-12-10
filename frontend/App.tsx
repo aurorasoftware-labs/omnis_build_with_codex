@@ -197,7 +197,7 @@ function Workbench() {
         </>}
       </main>
     </div>
-    {modal && <NewRun connected={connected} onClose={() => setModal(false)} onCreated={(created) => { setModal(false); setRun(created); select(created.id); void refresh(); }} />}
+    {modal && <NewRun connected={connected && Boolean(caps?.account_model_keys_required)} onClose={() => setModal(false)} onCreated={(created) => { setModal(false); setRun(created); select(created.id); void refresh(); }} />}
   </div>;
 }
 

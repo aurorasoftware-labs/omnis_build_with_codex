@@ -108,14 +108,23 @@ async def inspect_github(github, run):
     candidates = sorted([e for e in entries if inspectable(e['path']) and e.get('mode') in {'100644', '100755'}
                          and 0 <= e.get('size', MAX_INSPECTION_FILE_BYTES + 1) <= MAX_INSPECTION_FILE_BYTES],
                         key=lambda e: (e['path'].rsplit('.', 1)[-1] not in {s[1:] for s in SOURCE_SUFFIXES}, e['path']))
-    files, size = [], 0
-    for entry in candidates[:MAX_INSPECTION_FILES]:
+    files, size, stopped_early = [], 0, False
+    # Anonymous GitHub access has a much lower shared API allowance. Keep a
+    # useful bounded inspection rather than exhausting it on one large repo.
+    file_budget = MAX_INSPECTION_FILES if token else min(24, MAX_INSPECTION_FILES)
+    for entry in candidates[:file_budget]:
         if size + entry['size'] > MAX_INSPECTION_BYTES:
             break
         sha = entry['sha']
         if not re.fullmatch('[a-f0-9]{40}', sha):
             raise ValueError('Invalid GitHub blob identity.')
-        blob = await github.request(token, 'GET', root + '/git/blobs/' + sha)
+        try:
+            blob = await github.request(token, 'GET', root + '/git/blobs/' + sha)
+        except ValueError:
+            if not files:
+                raise
+            stopped_early = True
+            break
         if blob.get('encoding') != 'base64':
             continue
         raw = base64.b64decode(blob['content'])
@@ -127,11 +136,19 @@ async def inspect_github(github, run):
             continue
         record = source_record(entry['path'], content)
         name = entry['path'].rsplit('/', 1)[-1]
-        record['is_test'] = record['is_test'] or bool(re.search(r'(?:^test[_.-]|[._-](?:test|spec)\.|(?:Test|Tests)\.(?:java|kt)$|_test\.go$)', name)) or any(part in {'test', 'tests', '__tests__'} for part in entry['path'].split('/'))
+        record['is_test'] = (record['is_test'] or name.lower().startswith(('test', 'spec'))
+                             or bool(re.search(r'(?:[._-](?:test|spec)\.|(?:Test|Tests|Spec)\.(?:java|kt)$|_test\.go$)', name))
+                             or any(part in {'test', 'tests', '__tests__'} for part in entry['path'].split('/'))
+                             or (name.endswith(('.java', '.kt')) and bool(re.search(r'@(?:[\w.]+\.)?Test\b', content))))
         files.append({**record, 'mode': entry['mode']})
         size += len(raw)
-    report = inspect_sources(files, [e['path'] for e in entries], bool(tree.get('truncated')) or len(files) < len(candidates))
+    report = inspect_sources(files, [e['path'] for e in entries], bool(tree.get('truncated')) or len(files) < len(candidates) or stopped_early)
     report.update(revision=revision, eligible_files=len(candidates), source_bytes=size, tree_truncated=bool(tree.get('truncated')))
+    report['file_budget'] = file_budget
+    if not token:
+        report['limitations'].append('Anonymous GitHub inspection is capped at 24 files to conserve API allowance; connect GitHub for the 120-file inspection limit.')
+    if stopped_early:
+        report['limitations'].append('GitHub reading stopped early because of access, network or rate limits; the remaining files were not inspected.')
     if not files:
         raise ValueError('No supported source text could be inspected.')
     # Preserve the trusted runner bounds. Prioritize findings, then unchanged tests.

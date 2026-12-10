@@ -91,7 +91,7 @@ class DockerRunner:
                 "--memory", f"{self.settings.runner_memory_mb}m", "--cpus", str(self.settings.runner_cpus),
                 "--user", "65534:65534", "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m",
                 "--mount", f"type=bind,source={directory},target=/workspace,readonly",
-                *(["--tmpfs", "/build:rw,nosuid,nodev,size=768m"] if polyglot else []),
+                *(["--tmpfs", "/build:rw,nosuid,nodev,exec,size=768m"] if polyglot else []),
                 self.settings.runner_image]
 
     async def execute(self, files: list[dict], is_cancelled=None) -> dict:
@@ -150,6 +150,11 @@ class DockerRunner:
                 if len(stdout) > 1_000_000 or len(stderr) > 100_000:
                     raise ValueError("Sandbox output exceeded capture limits.")
                 if process.returncode != 0:
+                    # Operator-only bounded diagnostic; never returned to API callers.
+                    # The cloud host is disposable and this directory is ignored.
+                    (ROOT / '.omnis' / 'runner-controller-error.json').write_text(json.dumps({
+                        'stderr': stderr[:12000].decode('utf-8', errors='replace'),
+                        'stdout': stdout[:12000].decode('utf-8', errors='replace')}))
                     raise RunnerUnavailable("Docker did not return a valid completed execution. Check engine, image and resource limits.")
                 result = json.loads(stdout)
                 # Docker output is untrusted too; reject malformed reports instead of
