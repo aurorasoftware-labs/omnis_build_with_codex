@@ -1,3 +1,11 @@
+# Current update — December 10, 2026
+
+Implemented after the earlier verified Python case: redesigned dashboard, light default/dark/system themes, dedicated My profile and My AI keys pages, required registration name/organisation, owner-scoped profile updates, encrypted per-account Gemini/Groq/OpenRouter credentials, no operator-key fallback, recursive source inspection and opt-in automatic PR/verified fast-forward publication. Static automatic findings are distinguished from AI hypotheses and execution evidence.
+
+Focused local validation: 55 backend boundary/model/profile/publication checks passed; frontend production build passed; source-secret scan passed. Initial new-test expectations exposed routing selection/pinning assumptions; fixed and focused checks passed. Earlier full run had 95 passes/3 optional skips/1 routing-pinning failure, corrected subsequently. No new live model calls were made. Registration/profile browser controls were exercised against local SQLite, not yet a new cloud profile acceptance. GitHub automatic publication is implemented/tested with isolated doubles but has no live PR/merge acceptance yet.
+
+New language image implementation includes Python, Node JavaScript/TypeScript, Java/Kotlin/JUnit, GCC C/C++, Rust, Go, R, Flutter/Dart and HTML/CSS validators. Cloud image build and actual trusted-fixture acceptance are IN PROGRESS. The existing deployed snapshot is the earlier Python image; do not claim polyglot cloud readiness until the version-matched snapshot is captured, activated and recorded below. No universal-language, arbitrary-framework, complete-large-repository or bug-free guarantee is made.
+
 # Current status — December 9, 2026
 
 One actual supported Python repair has now reached **VERIFIED** through the public production API: real Firebase identity, pinned GitHub ingestion, Groq investigation/patch/fresh review, two restricted Daytona Docker executions, scoped security checks and exported proof. Baseline: four failures/eight tests; repaired: eight passes, no skips/errors/timeouts. Offline verification of the downloaded bundle recomputes VERIFIED with valid integrity. This establishes the demonstrated case within its stated scope, not universal correctness or completion of every submission deliverable.

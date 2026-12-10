@@ -1,0 +1,14 @@
+FROM python:3.13-slim-trixie
+ENV DEBIAN_FRONTEND=noninteractive PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/workspace:/workspace/src PYTEST_DISABLE_PLUGIN_AUTOLOAD=1
+RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm default-jdk-headless kotlin junit5 gcc g++ rustc cargo r-base-core golang-go git curl xz-utils unzip libglu1-mesa ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN pip install --no-cache-dir pytest==9.2.0 && npm install -g typescript@5.8.3 @types/node@22.15.30 html-validate@9.7.1 css-tree@3.1.0
+# Official release commit, verified against flutter/flutter refs/tags/3.38.5.
+RUN git clone --depth 1 --branch 3.38.5 https://github.com/flutter/flutter.git /opt/flutter && test "$(git -C /opt/flutter rev-parse HEAD)" = f6ff1529fd6d8af5f706051d9251ac9231c83407 && git config --system --add safe.directory /opt/flutter
+ENV PATH=/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:$PATH PUB_CACHE=/opt/pub-cache FLUTTER_SUPPRESS_ANALYTICS=true CI=true DART_SUPPRESS_ANALYTICS=true
+RUN flutter config --no-analytics && flutter precache --linux --no-android --no-ios --no-web --no-macos --no-windows && flutter create --no-pub --platforms=linux /tmp/omnis-sdk-warmup && cd /tmp/omnis-sdk-warmup && flutter pub get && flutter test && rm -rf /tmp/omnis-sdk-warmup && chmod -R a+rX /opt/flutter /opt/pub-cache
+COPY entrypoint.py /opt/omnis/entrypoint.py
+COPY polyglot_entrypoint.py webcheck.cjs /opt/omnis/
+RUN python --version && node --version && tsc --version && javac -version && kotlinc -version && gcc --version && g++ --version && rustc --version && Rscript --version && go version && flutter --version
+WORKDIR /workspace
+USER 65534:65534
+ENTRYPOINT ["python", "/opt/omnis/polyglot_entrypoint.py"]

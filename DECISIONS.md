@@ -119,3 +119,13 @@ Actual provider setup exposed a missing Docker client package that import-only C
 Use the actual clean captured Daytona snapshot omnis-docker-dec12c170851ff601806. Keep the non-secret backend selection, region, snapshot and existing Cloudflare origin in render.yaml as durable configuration; the provider key stays in Render secrets and is never committed. Existing Blueprint syncs do not prompt for newly introduced sync:false secrets, so configure that key through an authenticated supported path. Preserve unrelated model, Firebase and signing settings. Provider metadata readiness does not imply actual repair execution or production reliability. User requested production-first wiring followed by an actual selected repository, without further separate provider test suites.
 
 The production service branch in the Blueprint is main, matching the owner's explicit branch choice. The implementation must be merged from codex/omnis-platform into main before deploying that branch; current main is behind the runner implementation. Keep this prerequisite explicit instead of enabling environment flags against old application code.
+
+## December 10 — account keys, source discovery and language execution
+
+The owner requested bring-your-own model credentials: encrypt one owner-bound envelope in private profile preferences and filter private fields from API preferences. Clear all operator/legacy keys before selecting account models, including reviewer calls; reload keys at every stage. Fixed Gemini/Groq/OpenRouter destinations prevent a user-supplied credential endpoint. Saving a key does not invoke the provider or prove quota.
+
+Automatic repository inspection accepts bounded UTF-8 source recursively, records concrete static findings with confidence and coverage, and feeds relevant captured source to diagnosis. Unresolved third-party imports and arbitrary semantic correctness are not asserted. Broad source review and executed verification are separate capabilities.
+
+The owner additionally requested common-language execution including Flutter and R. Add a separate trusted polyglot image, larger bounded in-container resources and fixed compiler/test drivers; retain the original lightweight Python image and its historical evidence. No automatic dependency network access, arbitrary build hooks, signing or mobile-device provisioning. Actual toolchain acceptance must precede production activation. HTML/CSS static validation cannot create executed behavior-test counts.
+
+Automatic publication remains per-run opt-in, bound to owner/repository/base/source/plan. A clean verified proof and GitHub branch/check conditions gate a non-force fast-forward. A failed or blocked external write is recorded rather than silently retried.

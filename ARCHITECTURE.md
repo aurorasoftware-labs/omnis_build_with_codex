@@ -1,3 +1,13 @@
+# December 10 architecture additions
+
+Account model configuration is scoped before worker/provider construction and reloaded for each model stage. Owner-bound encrypted AI keys are held in private profile preferences and excluded from API/export responses. Public runs never inherit operator keys. Profile fields remain authenticated-owner data in the existing Mumbai Firestore database.
+
+Recursive source inspection is language-agnostic text ingestion with deterministic Python, JS/TS import and Markdown link checks. It records up to 120 eligible files/1 MB independently of the bounded 24-file repair snapshot. AI context stays at 12 files/90 KB; coverage limits are explicit. This is not a claim to examine every source file in a large repository.
+
+A separate polyglot Docker image adds installed compiler/test tools for the requested languages. Runtime source remains read-only; compilation uses an isolated temporary build mount, no host subprocess fallback. Package resolution is offline. Python-only installations remain valid but do not advertise polyglot execution. A changed trusted manifest requires a new cloud snapshot before activation. Actual image acceptance/activation status is in PROJECT_STATUS.md.
+
+The previous “no automatic merge” statement below is superseded by explicit per-run optional publication policy: after verified proof, create a PR and, when separately opted in, attempt a protected/rule-aware non-force update to the exact verified commit. No hosting deployment API is invoked by repair publication.
+
 # OMNIS architecture
 
 Current deployment evidence: Cloudflare Pages proxies the free Render service, deployed from main at 3cd4a2f. Firebase password identity through that origin passed. Actual run 5a232125 used Groq with fresh review and two disposable Daytona hosts: baseline four failures/eight tests, repaired eight passes, both deletions confirmed, proof VERIFIED and offline integrity valid. Trusted Docker startup is explicitly guarded before source upload because a restored host may lack a ready daemon. Earlier unprovisioned/not-published statements below are historical. Auto-deploy and Blueprint auto-sync are off for controlled releases; no always-on guarantee is established by the free service. Gemini 3.8 is configured but live output failed; use the verified Groq route by default.

@@ -21,6 +21,8 @@ services:
         value: groq
       - key: OMNIS_REVIEWER_PROVIDER
         value: groq
+      - key: OMNIS_ALLOW_GITHUB_RELEASE
+        value: "true"
       - key: OMNIS_FIREBASE_CREDENTIALS
         value: /etc/secrets/firebase-service-account.json
       - key: OMNIS_CREDENTIAL_KEY

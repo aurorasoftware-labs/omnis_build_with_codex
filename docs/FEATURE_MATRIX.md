@@ -1,3 +1,13 @@
+# December 10 additions
+
+| Feature | Implemented | Actual validation |
+|---|---|---|
+| Dedicated profile editor and registration details | Yes | Local browser/API and owner-isolation unit checks; new production profile check pending |
+| Per-account encrypted model keys | Yes | Encryption, cross-owner rejection, no operator fallback and private-field filtering checked; no live model call |
+| Automatic recursive polyglot source inspection | Yes | Nested Python/TS/link fixtures checked; 120-file/1-MB limits explicit |
+| Requested language toolchains | Image/driver implemented | Cloud build/actual fixture acceptance in progress; not yet live-verified |
+| Optional automatic PR and merge | Yes | Isolated policy/branch/check tests; no live GitHub write acceptance |
+
 # Master prompt implementation and readiness
 
 Do not equate implementation with live verification. This matrix tracks the requested responsibilities and deliverables without substituting mock results.

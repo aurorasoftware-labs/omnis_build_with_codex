@@ -49,7 +49,7 @@ def validate_execution_report(result, files, settings):
     if any(type(result["counts"].get(key)) is not int or result["counts"][key] < 0 for key in ("tests", "failures", "errors", "skipped")):
         raise ValueError("Runner returned malformed test counts.")
     limits = result.get("resource_limits")
-    if limits != {"memory_mb": settings.runner_memory_mb, "cpus": settings.runner_cpus, "pids": 64}:
+    if limits != {"memory_mb": settings.runner_memory_mb, "cpus": settings.runner_cpus, "pids": 256 if settings.runner_image == 'omnis-runner:polyglot-v1' else 64}:
         raise ValueError("Runner resource evidence does not match configuration.")
     return result
 
@@ -84,12 +84,14 @@ class DockerRunner:
     def command(self, directory: Path, name: str) -> list[str]:
         if not self.executable:
             raise RunnerUnavailable("Docker CLI is unavailable.")
+        polyglot = self.settings.runner_image == 'omnis-runner:polyglot-v1'
         return [self.executable, "run", "--rm", "--name", name,
                 "--network", "none", "--read-only", "--cap-drop", "ALL",
-                "--security-opt", "no-new-privileges", "--pids-limit", "64",
+                "--security-opt", "no-new-privileges", "--pids-limit", "256" if polyglot else "64",
                 "--memory", f"{self.settings.runner_memory_mb}m", "--cpus", str(self.settings.runner_cpus),
                 "--user", "65534:65534", "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m",
                 "--mount", f"type=bind,source={directory},target=/workspace,readonly",
+                *(["--tmpfs", "/build:rw,nosuid,nodev,size=768m"] if polyglot else []),
                 self.settings.runner_image]
 
     async def execute(self, files: list[dict], is_cancelled=None) -> dict:
@@ -161,7 +163,7 @@ class DockerRunner:
                                "environment": "Docker", "image": self.settings.runner_image,
                                "snapshot_sha256": digest({f["path"]: f["content"] for f in files}),
                                "container": name, "network": "none", "resource_limits": {"memory_mb": self.settings.runner_memory_mb,
-                               "cpus": self.settings.runner_cpus, "pids": 64}})
+                               "cpus": self.settings.runner_cpus, "pids": 256 if self.settings.runner_image == 'omnis-runner:polyglot-v1' else 64}})
                 return result
             finally:
                 if 'communicate' in locals() and not communicate.done():

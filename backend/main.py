@@ -4,10 +4,11 @@ from dataclasses import asdict
 import json
 import time
 import os
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
 
@@ -25,6 +26,35 @@ from backend.proof import html_report
 from backend.sandbox import configured_runner
 from backend.storage import Conflict, Store
 from backend.worker import Worker
+from backend.publication import publication_policy, publish
+from backend.account_keys import account_settings, key_status, save_key, public_preferences
+
+
+class PlanApprovalInput(ApprovalInput):
+    publication_mode: Literal["manual", "draft_pr", "merge"] = "manual"
+
+
+class InvestigationInput(RunInput):
+    inspection_mode: Literal["issue", "automatic"] = "issue"
+
+
+class ModelKeyInput(BaseModel):
+    key: SecretStr = Field(min_length=10, max_length=1000)
+
+
+class PublicationInput(ReleaseInput):
+    action: Literal["download", "github_pr", "github_merge"] = "download"
+
+
+class ProfileInput(BaseModel):
+    full_name: str = Field(min_length=2, max_length=80)
+    organization_name: str = Field(min_length=2, max_length=120)
+    role: str = Field(default="", max_length=80)
+
+    @field_validator("full_name", "organization_name", "role", mode="before")
+    @classmethod
+    def clean_text(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class ConnectionInput(BaseModel):
@@ -32,7 +62,7 @@ class ConnectionInput(BaseModel):
 
 
 class PreferencesInput(BaseModel):
-    theme: str = Field(default="dark", pattern="^(dark|system)$")
+    theme: str = Field(default="light", pattern="^(light|dark|system)$")
     notify_completed: bool = True
     model_routing: ModelChoice | None = None
 
@@ -184,23 +214,26 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.get("/api/capabilities")
     async def capabilities(principal: Principal = Depends(authenticated)):
         choice = store.preferences(principal.uid).get("model_routing") or {}
-        selected = effective_settings(settings, choice)
+        selected = effective_settings(account_settings(store, settings, principal.uid), choice)
         return {"mode": settings.auth_mode, "persistence": "Cloud Firestore" if settings.storage_backend == "firestore" else "SQLite (local development)",
                 "repository_indexing": True, "github_ingestion": not principal.is_demo,
                 "model_configured": selected.model_ready and (not principal.is_demo or settings.demo_allow_models),
-                "demo": principal.is_demo, "demo_live_models": settings.demo_allow_models,
+                "demo": principal.is_demo, "demo_live_models": False,
                 "model_name": {"gemini": selected.gemini_model, "groq": selected.groq_model, "openrouter": selected.openrouter_model, "compatible": selected.model_name}.get(selected.provider),
                 "provider": selected.provider, "sandbox_execution": settings.runner_enabled or bool(settings.remote_runner_url),
                 "runner": await runner.availability(), "independent_review": True, "repair_pipeline": True,
+                "execution_profiles": ['Python', 'JavaScript', 'TypeScript', 'Java', 'Kotlin', 'C', 'C++', 'Rust', 'Go', 'R', 'Dart', 'Flutter', 'HTML/CSS validation'] if settings.runner_image == 'omnis-runner:polyglot-v1' else ['Python/pytest'],
                 "firebase_auth": settings.auth_mode == "firebase", "supabase_auth": False,
-                "github_release_enabled": settings.allow_github_release and not principal.is_demo, "notice": "Capabilities report implementation and configuration separately; run evidence determines verification."}
+                "github_release_enabled": settings.allow_github_release and not principal.is_demo,
+                "github_connected": github.status(principal.uid)["connected"] if not principal.is_demo else False,
+                "notice": "Capabilities report implementation and configuration separately; run evidence determines verification."}
 
     @app.get("/api/runs")
     def runs(principal: Principal = Depends(authenticated)):
         return store.list(principal.uid)
 
     @app.post("/api/runs", status_code=201)
-    def create_run(body: RunInput, principal: Principal = Depends(authenticated)):
+    def create_run(body: InvestigationInput, principal: Principal = Depends(authenticated)):
         if principal.is_demo:
             if body.source != "fixture":
                 raise HTTPException(403, "Demo access supports the bundled sample only. Sign in to connect repositories.")
@@ -209,7 +242,10 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         data = body.model_dump()
         if data["source"] == "fixture":
             data["repository"], data["branch"] = "aurora-labs/checkout-fixture", "bundled"
-        return find(store.create(data, principal.uid), principal)
+        run_id = store.create(data, principal.uid)
+        if body.inspection_mode == "automatic":
+            store.artifact(run_id, "inspection_request", {"mode": "automatic", "scope": "Bounded recursive static inspection; tests require approval."})
+        return find(run_id, principal)
 
     @app.get("/api/runs/{run_id}")
     def get_run(run_id: str, request: Request, principal: Principal = Depends(authenticated)):
@@ -224,6 +260,8 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs/{run_id}/cancel")
     def cancel(run_id: str, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
+        if run["state"] == State.RELEASE_PREPARATION:
+            raise Conflict("Publication has already started. Inspect its recorded GitHub branch and pull request.")
         if run["state"] in TERMINAL_STATES:
             raise Conflict("This run has already ended.")
         store.transition(run_id, State(run["state"]), State.CANCELLED, "Owner cancelled this run. In-flight stage output will be discarded.")
@@ -237,8 +275,8 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
             if principal.is_demo and not settings.demo_allow_models:
                 raise Conflict("Live AI is disabled for guest demos. Sign in to use configured providers.")
             choice = run["artifacts"].get("model_routing", {}).get("data") or store.preferences(principal.uid).get("model_routing") or {}
-            if not effective_settings(settings, choice).model_ready:
-                raise Conflict("Configure a model key/name in .env and restart before resuming.")
+            if not effective_settings(account_settings(store, settings, principal.uid), choice).model_ready:
+                raise Conflict("Add your own provider key in My AI keys and select that provider in Configuration.")
             store.transition(run_id, State.AWAITING_CONFIGURATION, State.ISSUE_ANALYSIS, "Model configuration available; investigation queued.")
         elif run["state"] == State.AWAITING_SANDBOX:
             ready = await runner.availability()
@@ -250,8 +288,16 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         return find(run_id, principal)
 
     @app.post("/api/runs/{run_id}/approve")
-    async def approve(run_id: str, body: ApprovalInput, principal: Principal = Depends(authenticated)):
-        find(run_id, principal)
+    async def approve(run_id: str, body: PlanApprovalInput, principal: Principal = Depends(authenticated)):
+        run = find(run_id, principal)
+        if run["state"] != State.AWAITING_APPROVAL or run["artifacts"].get("plan", {}).get("sha256") != body.plan_hash:
+            raise Conflict("Approval must match the current plan and approval checkpoint.")
+        if body.publication_mode != "manual":
+            if principal.is_demo or run["source"] != "github" or not settings.allow_github_release:
+                raise Conflict("Automatic publication requires an account, a GitHub repository and operator-enabled publication.")
+            if not github.token(principal.uid):
+                raise Conflict("Connect your GitHub account in Configuration before authorizing publication.")
+            store.artifact(run_id, "publication_policy", publication_policy(run, principal.uid, body.publication_mode))
         store.approve(run_id, body.plan_hash)
         if (await runner.availability())["available"]:
             store.transition(run_id, State.AWAITING_SANDBOX, State.SANDBOX_INITIALIZATION, "Approved plan queued for isolated execution.")
@@ -292,23 +338,25 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         return release_preview(run)
 
     @app.post("/api/runs/{run_id}/release")
-    async def release(run_id: str, body: ReleaseInput, principal: Principal = Depends(authenticated)):
+    async def release(run_id: str, body: PublicationInput, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
-        if principal.is_demo and body.action == "github_pr":
+        if principal.is_demo and body.action != "download":
             raise HTTPException(403, "Demo sessions cannot publish repository changes")
-        if body.action == "github_pr" and not settings.allow_github_release:
-            raise Conflict("External release is disabled. Enable it only after reviewing the exact proof and action.")
-        store.release_approve(run_id, body.proof_hash, body.action)
-        execution = store.agent_start(run_id, "release")
-        try:
-            result = await github.create_pr(run) if body.action == "github_pr" else {**release_preview(run), "action": "download", "external_changes": False}
-            store.transition(run_id, State.RELEASE_PREPARATION, State.COMPLETED, "Owner-approved release preparation complete. No merge or deployment performed.", ("release", result))
-            store.agent_finish(execution, "COMPLETED")
-        except Exception:
-            store.agent_finish(execution, "FAILED", "Release preparation failed")
-            store.transition(run_id, State.RELEASE_PREPARATION, State.FAILED, "Release preparation failed. Inspect any recorded release_branch artifact before retrying external work.", error="Release preparation failed")
-            raise
-        return find(run_id, principal)
+        return await publish(store, settings, run, body.proof_hash, body.action)
+
+    @app.get("/api/profile")
+    def profile(principal: Principal = Depends(authenticated)):
+        saved = store.preferences(principal.uid).get("profile", {})
+        return {"full_name": principal.display_name, "organization_name": "", "role": "", **saved,
+                "email": principal.email, "uid": principal.uid}
+
+    @app.put("/api/profile")
+    def save_profile(body: ProfileInput, principal: Principal = Depends(authenticated)):
+        if principal.is_demo:
+            raise HTTPException(403, "Sign in to save a profile. Guest sessions do not store organisation details.")
+        data = {**body.model_dump(), "email": principal.email, "updated_at": time.time()}
+        store.preferences(principal.uid, {"profile": data})
+        return {**data, "uid": principal.uid}
 
     @app.get("/api/github/connection")
     def connection(principal: Principal = Depends(authenticated)):
@@ -336,11 +384,33 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
 
     @app.get("/api/preferences")
     def preferences(principal: Principal = Depends(authenticated)):
-        return store.preferences(principal.uid)
+        return public_preferences(store.preferences(principal.uid))
+
+    @app.get("/api/model-keys")
+    def model_keys(principal: Principal = Depends(authenticated)):
+        return key_status(store, settings, principal.uid)
+
+    @app.put("/api/model-keys/{provider}")
+    def put_model_key(provider: Literal["gemini", "groq", "openrouter"], body: ModelKeyInput, principal: Principal = Depends(authenticated)):
+        if principal.is_demo:
+            raise HTTPException(403, "Sign in to save your own AI keys.")
+        key = body.key.get_secret_value().strip()
+        if len(key) < 10 or any(char.isspace() for char in key):
+            raise ValueError("Enter a valid key without whitespace.")
+        return save_key(store, settings, principal.uid, provider, key)
+
+    @app.delete("/api/model-keys/{provider}")
+    def delete_model_key(provider: Literal["gemini", "groq", "openrouter"], principal: Principal = Depends(authenticated)):
+        if principal.is_demo:
+            raise HTTPException(403, "Sign in to manage AI keys.")
+        return save_key(store, settings, principal.uid, provider, "")
 
     @app.get("/api/model-options")
     def model_options(principal: Principal = Depends(authenticated)):
-        return model_catalog(settings)
+        catalog = model_catalog(account_settings(store, settings, principal.uid))
+        catalog["options"] = [item for item in catalog["options"] if item["provider"] != "compatible"]
+        catalog["notice"] = "Only your account's keys are used. Saving a key does not test its quota. Model choices apply to new investigations."
+        return catalog
 
     @app.put("/api/preferences")
     def save_preferences(body: PreferencesInput, principal: Principal = Depends(authenticated)):
@@ -349,7 +419,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
             if principal.is_demo:
                 raise HTTPException(403, "Sign in to configure model routing")
             data["model_routing"] = validate_choice(settings, data["model_routing"])
-        return store.preferences(principal.uid, data)
+        return public_preferences(store.preferences(principal.uid, data))
 
     @app.get("/api/usage")
     def usage(principal: Principal = Depends(authenticated)):

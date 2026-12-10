@@ -97,7 +97,7 @@ class DaytonaRunner:
                 # A hard provider TTL bounds orphan lifetime even if the API dies.
                 params = CreateSandboxFromSnapshotParams(snapshot=self.settings.daytona_snapshot, name=name,
                     target=self.settings.daytona_region, os_user="root", public=False,
-                    env_vars={}, secrets={}, ephemeral=True, auto_stop_interval=2, ttl_minutes=5,
+                    env_vars={}, secrets={}, ephemeral=True, auto_stop_interval=2, ttl_minutes=8 if self.settings.runner_image == 'omnis-runner:polyglot-v1' else 5,
                     network_block_all=True, labels={"application": "omnis", "purpose": "isolated-repair"})
                 sandbox = await bounded_operation(client.v0.create(params, timeout=120), is_cancelled, 130)
                 stage = "snapshot verification"

@@ -27,10 +27,14 @@ export type Run = RunSummary & {
   branch: string; description: string; expected: string;
   reproduction_steps: string; logs: string;
   events: { id: number; state: string; message: string; created_at: string }[];
-  artifacts: { repository?: Artifact<RepositoryIndex>; diagnosis?: Artifact<Diagnosis>; plan?: Artifact<Plan>;
+  artifacts: {
+    automatic_inspection?: Artifact<{ findings: { path: string; line: number; rule: string; message: string; confidence: string }[]; files_inspected: number; eligible_files: number; tree_files: number; partial: boolean; revision: string; limitations: string[]; repair_snapshot_files: string[] }>;  repository?: Artifact<RepositoryIndex>; diagnosis?: Artifact<Diagnosis>; plan?: Artifact<Plan>;
     issue?: Artifact<{ expected_behavior: string; actual_behavior: string; reproduction_steps: string[]; missing_information: string[]; relevant_paths: string[] }>;
     patch?: Artifact<Patch>; baseline_tests?: Artifact<TestReport>; tests?: Artifact<TestReport>; security?: Artifact<SecurityReport>;
-    review?: Artifact<ReviewReport>; proof?: Artifact<Proof>; release?: Artifact<{ action: string; branch: string; pull_request_url?: string }> };
+    review?: Artifact<ReviewReport>; proof?: Artifact<Proof>;
+    publication_policy?: Artifact<{ mode: string; repository: string; base_branch: string }>;
+    release_pr?: Artifact<{ pull_request_url?: string; draft?: boolean }>;
+    release?: Artifact<{ action: string; branch: string; pull_request_url?: string; draft?: boolean; merged?: boolean; merge_blocked?: string }> };
   approval: { plan_hash: string; repository_hash: string; created_at: string } | null;
   agents: { id: string; stage: string; status: string; started_at: string; finished_at: string | null }[];
   usage: { stage: string; model: string; input_tokens: number | null; output_tokens: number | null; created_at: string }[];
@@ -39,8 +43,8 @@ export type Capabilities = {
   demo?: boolean; demo_live_models?: boolean;
   mode: string; persistence: string; model_configured: boolean; model_name: string | null;
   sandbox_execution: boolean; supabase_auth: boolean; notice: string;
-  provider: string; runner: { available: boolean; reason?: string; image?: string }; firebase_auth: boolean;
-  independent_review: boolean; repair_pipeline: boolean; github_release_enabled: boolean;
+  provider: string; runner: { available: boolean; reason?: string; image?: string; provider?: string }; firebase_auth: boolean;
+  independent_review: boolean; repair_pipeline: boolean; github_release_enabled: boolean; github_connected?: boolean;
 };
 
 let tokenProvider: (() => Promise<string | null>) | null = null;

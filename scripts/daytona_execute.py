@@ -10,10 +10,10 @@ from backend.sandbox import DockerRunner, validated_snapshot
 
 class Limits(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    runner_timeout: int = Field(default=75, ge=1, le=120)
-    runner_memory_mb: int = Field(default=256, ge=64, le=512)
+    runner_timeout: int = Field(default=75, ge=1, le=240)
+    runner_memory_mb: int = Field(default=256, ge=64, le=2048)
     runner_cpus: float = Field(default=1, gt=0, le=1)
-    runner_image: str = Field(default="omnis-runner:py313-v1", pattern=r"^omnis-runner:py313-v1$")
+    runner_image: str = Field(default="omnis-runner:py313-v1", pattern=r"^omnis-runner:(py313|polyglot)-v1$")
 
 
 async def main():

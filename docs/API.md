@@ -11,22 +11,23 @@ Interactive OpenAPI documentation: `/docs`. Authentication mode is explicit: loc
 | GET /api/capabilities | Implementation/configuration and runner readiness |
 | GET, POST /api/runs | Owner history and structured issue intake |
 | GET /api/runs/{id} | Owner run, artifacts, events, executions and usage |
-| POST /api/runs/{id}/approve | Exact plan/source approval |
+| POST /api/runs/{id}/approve | Exact plan/source approval; optional publication_mode manual, draft_pr or merge |
 | POST /api/runs/{id}/resume | Resume configuration/sandbox pause |
 | POST /api/runs/{id}/cancel | Cancel and discard stale stage output |
 | GET /api/runs/{id}/evidence | JSON proof/evidence export |
 | GET /api/runs/{id}/proof.html | Escaped HTML report with restrictive CSP |
 | GET /api/runs/{id}/patch.diff | Actual validated unified diff |
 | GET /api/runs/{id}/release-preview | Concrete proposed release metadata |
-| POST /api/runs/{id}/release | Exact proof-hash approval for download preparation or draft GitHub PR |
+| POST /api/runs/{id}/release | Exact proof-hash approval for download, draft PR or verified fast-forward publication |
 | GET, POST, DELETE /api/github/connection | Owner-scoped encrypted connection lifecycle |
 | GET /api/github/repositories, /branches | Accessible repository/branch discovery |
 | GET, PUT /api/preferences | Owner preferences |
+| GET, PUT /api/profile | Private full_name, organization_name, optional role; email comes from authenticated identity |
 | GET /api/usage | Recorded provider usage; unknown cost remains unknown |
 
 Input sizes, state transitions, path scope, response bounds, request rate and approval hashes are checked by conventional code. Model output has no authority to execute a command or transition a workflow. Repository tests run only through the configured isolated runner.
 
-Release requires VERIFIED or VERIFIED_WITH_WARNINGS evidence, an awaiting-release state, the current proof hash and a distinct owner action. GitHub external release also has a backend configuration switch. A failure after branch creation records the branch artifact for inspection; side effects are not silently retried. No merge or deployment route exists.
+Release requires recomputed verified evidence, an awaiting-release state and the current proof hash. A user can explicitly pre-authorise publication at plan approval, tied to that owner/repository/base/source/plan. GitHub publication also requires the operator switch and the user's own GitHub connection. Automatic merging accepts only VERIFIED without warnings, checks branch freshness and GitHub readiness, refuses protected/ruleset branches and uses a non-force fast-forward of the exact tested child commit. Failures preserve branch/PR artifacts; side effects are not blindly replayed. No hosting-deployment API is called. Repository workflows may react to an updated branch. Cancellation is blocked once release preparation starts.
 
 
 ## Additional access and evidence endpoints
@@ -39,3 +40,5 @@ Release requires VERIFIED or VERIFIED_WITH_WARNINGS evidence, an awaiting-releas
 - `GET /api/runs/{id}/bundle.zip`: owner-scoped portable export with captured source, evidence, patch if available, checksums and offline verifier. Treat private source exports as private.
 
 Saved account model choices are captured as non-secret model_routing evidence for the investigation. Later preference edits cannot change an existing snapshot. The guest cookie never substitutes for an explicitly invalid Authorization identity.
+
+Account AI credentials: authenticated `GET /api/model-keys` returns provider presence only; `PUT /api/model-keys/{gemini|groq|openrouter}` accepts `{key}` and returns presence; `DELETE` removes the account provider key. Guests cannot save keys. No key or ciphertext is returned by preferences. `POST /api/runs` accepts `inspection_mode: automatic|issue` (default issue); the UI supplies a generic discovery brief for automatic mode. `automatic_inspection` records recursive static findings/coverage separately from executed tests. `/api/capabilities.execution_profiles` reflects the configured image, not proof that a particular repository has executed.

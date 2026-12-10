@@ -16,10 +16,11 @@ export default function ModelRouting() {
   const [error, setError] = useState('');
   useEffect(() => {
     let active = true;
-    void Promise.all([api<Catalog>('/model-options'), api<{ model_routing?: Choice }>('/preferences')])
+    function reload() { void Promise.all([api<Catalog>('/model-options'), api<{ model_routing?: Choice }>('/preferences')])
       .then(([options, preferences]) => { if (active) { setCatalog(options); setChoice(preferences.model_routing || EMPTY); } })
-      .catch(err => { if (active) setError((err as Error).message); });
-    return () => { active = false; };
+      .catch(err => { if (active) setError((err as Error).message); }); }
+    reload(); window.addEventListener('omnis-model-keys', reload);
+    return () => { active = false; window.removeEventListener('omnis-model-keys', reload); };
   }, []);
   function update(field: keyof Choice, value: string) {
     setSaved(false);
@@ -27,7 +28,7 @@ export default function ModelRouting() {
   }
   async function save(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
-    try { await api('/preferences', { method: 'PUT', body: JSON.stringify({ model_routing: choice }) }); setSaved(true); }
+    try { await api('/preferences', { method: 'PUT', body: JSON.stringify({ model_routing: choice }) }); setSaved(true); window.dispatchEvent(new Event('omnis-capabilities')); }
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
   const primary = choice.provider || catalog?.default_provider;

@@ -1,3 +1,14 @@
+# December 10 — account controls and broader inspection
+
+- [x] Add dedicated My profile and My AI keys navigation and forms.
+- [x] Store owner profiles privately; encrypt AI credentials with owner binding.
+- [x] Remove shared/legacy operator-key fallback from account model requests.
+- [x] Add automatic recursive source findings and visible coverage limits.
+- [x] Add polyglot toolchain image/driver and actual-container acceptance helper.
+- [ ] Complete cloud image build and language fixture acceptance.
+- [ ] Activate matching snapshot and verify the deployed account/profile flow.
+- [ ] Live private-repository and automatic GitHub publication acceptance with the account owner's connection.
+
 # OMNIS tasks
 
 Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do not imply live provider or Docker validation.

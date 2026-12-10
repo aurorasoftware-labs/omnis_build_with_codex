@@ -1,3 +1,18 @@
+# Additional December 10 checks
+
+- `python -m pytest -o addopts='' -q backend/tests/test_repair.py backend/tests/test_evidence_bundle.py`: 30 passed after protected polyglot test/config paths and language-specific proof gating.
+- `python -m pytest -o addopts='' -q backend/tests/test_account_inspection.py::test_another_language_passing_cannot_verify_an_untested_changed_profile`: 1 passed. A passing unrelated-language test cannot verify an untested changed profile.
+- Local browser: dedicated My profile loads saved fields; My AI keys shows only provider presence and masked input; GitHub automatic intake hides required bug-description fields. No real provider key entered and no model request made.
+
+# December 10 — UI, account isolation and automatic inspection
+
+- `npm run build`: PASS after dashboard/profile/key/inspection/editor changes. Existing Monaco bundle-size and compiler-directive warnings remain.
+- `python -m scripts.check_source_secrets`: PASS, 139 publishable files checked at that point; no credentials printed.
+- `python -m pytest -o addopts='' -q backend/tests/test_daytona_runner.py backend/tests/test_runner_service.py backend/tests/test_account_inspection.py backend/tests/test_publication.py backend/tests/test_model_settings.py backend/tests/test_workflow.py`: **55 passed**, one Starlette deprecation warning. These are isolated unit/boundary checks, not live model or GitHub write evidence.
+- An earlier full suite reported 95 passed/3 optional emulator skipped/1 failed because default routing was pinned before a user added keys. The worker now leaves unconfigured implicit defaults unpinned; the focused workflow suite passes. The first account-key test also needed to apply the saved provider routing before asserting selection; corrected test passed.
+- Browser checks on local SQLite: registration/profile save, notification/model choice saves, organisation/account links, help, dialog source controls, light/dark themes, header page changes and 390px layout. Synthetic preview account only. These do not establish production Firestore profile persistence.
+- Trusted polyglot Dockerfile, driver and fixture acceptance helper implemented. Actual build/profile results are pending and must be recorded before claiming cloud language support. No new AI-provider request or repair run was made for these checks.
+
 # Latest verification — December 9, 2026
 
 **Current actual production result:** run 5a232125-e64c-4b2c-9533-f8ed9500a6ea, pinned public GitHub source 889a2e3, human-approved plan 809a8984. Groq generated the approved pricing.py correction. Baseline Docker execution: exit 1, eight tests/four failures; repaired Docker execution: exit 0, eight tests/zero failures/errors/skips, no timeout. Baseline host 80125044-3fb8-4cbb-866b-79af4ef306f5 and repaired host 99abc064-39a7-42b8-9a3f-15173281274b both deletion_confirmed. Restricted inner Docker retained network none, 256 MiB/1 CPU/64 PIDs and nonroot/read-only controls. Source tests were not run on the Dell.

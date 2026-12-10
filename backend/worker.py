@@ -13,6 +13,7 @@ from backend.security import inspect_changes
 from backend.repository import fixture_index, github_index, safe_path
 from backend.storage import Conflict, Store
 from backend.model_settings import effective_settings, resolved_choice
+from backend.account_keys import account_settings
 
 logger = logging.getLogger(__name__)
 
@@ -42,9 +43,11 @@ class Worker:
     def context(self, run: dict, index: dict) -> dict:
         import re
         words = set(re.findall(r"[a-z_]{3,}", (run["title"] + " " + run["description"]).lower()))
+        findings = run['artifacts'].get('automatic_inspection', {}).get('data', {}).get('findings', [])
+        affected = {finding['path'] for finding in findings}
         def score(file):
             text = (file["path"] + " " + " ".join(s["name"] for s in file["symbols"])).lower()
-            return sum(word in text for word in words) + (1 if file["path"].endswith(".py") else 0)
+            return sum(word in text for word in words) + (20 if file['path'] in affected else 0) + (1 if file["path"].endswith(".py") else 0)
         selected, size = [], 0
         for file in sorted(index["files"], key=score, reverse=True):
             if len(selected) >= 12 or size + len(file["content"].encode()) > 90000:
@@ -55,12 +58,19 @@ class Worker:
                           "reproduction_steps": run.get("reproduction_steps", ""), "logs": run.get("logs", "")},
                 "repository": {"revision": index["revision"], "partial_index": index["truncated"],
                                "files": selected, "all_indexed_paths": [f["path"] for f in index["files"]]},
+                "static_findings": [f for f in findings if f['path'] in {s['path'] for s in selected}],
                 "test_status": "NOT_RUN"}
 
     async def model_stage(self, run_id: str, stage: str, context: dict, schema):
         execution = self.store.agent_start(run_id, stage)
         try:
-            output, usage = await self.provider.generate(stage, context, schema)
+            if not self.custom_provider:
+                run = self.store.get(run_id)
+                selected = effective_settings(account_settings(self.store, self.settings, run['owner_uid']), run['artifacts'].get('model_routing', {}).get('data') or {})
+                provider = RouterProvider(selected)
+            else:
+                provider = self.provider
+            output, usage = await provider.generate(stage, context, schema)
             self.store.usage(run_id, stage, self.settings.model_name, usage)
             self.store.agent_finish(execution, "COMPLETED")
             return output
@@ -105,25 +115,26 @@ class Worker:
         if not run:
             return
         if not self.custom_provider:
-            choice = run["artifacts"].get("model_routing", {}).get("data") or self.store.preferences(run["owner_uid"]).get("model_routing")
-            if choice:
-                try:
-                    if "model_routing" not in run["artifacts"]:
-                        choice = resolved_choice(self.settings, choice)
-                    selected = effective_settings(self.settings, choice)
-                except ValueError:
-                    self.store.transition(run_id, State(run["state"]), State.FAILED,
-                                          "Saved model selection is no longer available in this server's approved catalog.",
-                                          error="Model routing configuration changed. Review settings before creating a new investigation.")
-                    self.failure_proof(run_id)
-                    return
-                # Store only non-secret routing. Pin it once; account edits cannot
-                # change the provider after a plan has been investigated/approved.
+            choice = run["artifacts"].get("model_routing", {}).get("data") or self.store.preferences(run["owner_uid"]).get("model_routing") or {}
+            has_explicit_choice = bool(choice)
+            try:
+                base = account_settings(self.store, self.settings, run["owner_uid"])
                 if "model_routing" not in run["artifacts"]:
-                    self.store.artifact(run_id, "model_routing", choice)
-                scoped = Worker(self.store, selected, runner=self.runner)
-                await scoped._process(run_id)
+                    choice = resolved_choice(base, choice)
+                selected = effective_settings(base, choice)
+            except ValueError:
+                self.store.transition(run_id, State(run["state"]), State.FAILED,
+                                      "Saved model selection is no longer available in this server's approved catalog.",
+                                      error="Model routing configuration changed. Review settings before creating a new investigation.")
+                self.failure_proof(run_id)
                 return
+            # Store only non-secret routing. Pin it once; account edits cannot
+            # change the provider after a plan has been investigated/approved.
+            if "model_routing" not in run["artifacts"] and (selected.model_ready or has_explicit_choice):
+                self.store.artifact(run_id, "model_routing", choice)
+            scoped = Worker(self.store, selected, runner=self.runner)
+            await scoped._process(run_id)
+            return
         await self._process(run_id)
 
     async def _process(self, run_id: str):
@@ -192,11 +203,19 @@ class Worker:
     async def index_github(self, run):
         from backend.integrations import GitHub
         from pydantic import SecretStr
-        token = GitHub(self.store, self.settings).token(run["owner_uid"])
-        return await github_index(run["repository"], run["branch"], self.settings.model_copy(update={"github_token": SecretStr(token)}))
+        from backend.inspection import inspect_github
+        index, report = await inspect_github(GitHub(self.store, self.settings), run)
+        self.store.artifact(run['id'], 'automatic_inspection', report)
+        return index
 
     async def execute_repair(self, run_id):
         run = self.store.get(run_id)
+        index = run['artifacts']['repository']['data']
+        plan_paths = [change['path'] for change in run['artifacts']['plan']['data']['changes']]
+        if self.settings.runner_image != 'omnis-runner:polyglot-v1' and (not any(f['path'].endswith('.py') for f in index['files']) or any(not path.endswith('.py') for path in plan_paths)):
+            self.store.transition(run_id, State.SANDBOX_INITIALIZATION, State.AWAITING_SANDBOX,
+                                  'Source investigation is available. Verified execution requires a matching language runner; the current isolated execution profile is Python/pytest.')
+            return
         ready = await self.runner.availability()
         if not ready["available"]:
             self.store.transition(run_id, State.SANDBOX_INITIALIZATION, State.AWAITING_SANDBOX, ready["reason"])
@@ -240,3 +259,6 @@ class Worker:
         self.store.transition(run_id, State.REPAIR_PROOF_GENERATION,
                               State.AWAITING_RELEASE_APPROVAL if verified else State.COMPLETED,
                               f"Repair Proof generated: {proof['verification_status']}. " + ("Owner release approval required." if verified else "No release is permitted for this outcome."), ("proof", proof))
+        if verified:
+            from backend.publication import publish_if_authorized
+            await publish_if_authorized(self.store, self.settings, run_id)

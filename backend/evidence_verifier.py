@@ -57,6 +57,19 @@ def evaluate(run: dict) -> tuple[str, list[str]]:
         return "REJECTED", ["Post-repair tests or syntax/build verification failed."]
     if counts["tests"] - counts["skipped"] <= 0:
         return "NOT_VERIFIED", ["No passing executed tests were established."]
+    if tests.get('profiles'):
+        # A passing test in one language must not verify an unrelated changed
+        # language that only received compilation/static checks.
+        try:
+            profile_counts = {entry['profile']: entry['counts'] for entry in json.loads(tests['stdout'])}
+            families = {'.py': {'python'}, '.js': {'javascript', 'typescript'}, '.mjs': {'javascript', 'typescript'}, '.cjs': {'javascript', 'typescript'}, '.ts': {'typescript'}, '.tsx': {'typescript'}, '.jsx': {'javascript', 'typescript'}, '.java': {'java', 'kotlin'}, '.kt': {'kotlin'}, '.kts': {'kotlin'}, '.c': {'c-cpp'}, '.cpp': {'c-cpp'}, '.cc': {'c-cpp'}, '.cxx': {'c-cpp'}, '.h': {'c-cpp'}, '.hpp': {'c-cpp'}, '.rs': {'rust'}, '.go': {'go'}, '.r': {'r'}, '.dart': {'flutter', 'dart'}, '.html': {'html-css'}, '.css': {'html-css'}}
+            for change in patch['changes']:
+                extension = '.' + change['path'].rsplit('.', 1)[-1].lower()
+                candidates = families.get(extension, set())
+                if not any(profile_counts.get(name, {}).get('tests', 0) - profile_counts.get(name, {}).get('skipped', 0) > 0 for name in candidates):
+                    return 'PARTIALLY_VERIFIED', ['No executed tests for the changed language profile: ' + change['path']]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return 'NOT_VERIFIED', ['Language-specific execution counts are missing or malformed.']
     if review["decision"] != "approve" or not review["tests_adequate"] or review["required_corrections"]:
         return "REJECTED", ["Independent review did not approve the repair and test evidence."]
     if any(f["severity"] in {"critical", "high"} for f in data["security"]["findings"]):
@@ -104,7 +117,7 @@ def verify_record(record: dict) -> dict:
             actual = artifacts.get(item["kind"])
             if not actual or any(item[key] != actual[key] for key in ("sha256", "created_at")):
                 errors.append("Proof manifest mismatch: " + item["kind"])
-        required = set(artifacts) - {"proof", "release", "release_branch"}
+        required = set(artifacts) - {"proof", "release", "release_branch", "release_pr"}
         if not required.issubset(set(kinds)):
             errors.append("Proof manifest omits captured engineering evidence.")
         # Proof generation precedes its completion event and optional release events.
@@ -127,10 +140,12 @@ def verify_record(record: dict) -> dict:
             for change in patch["changes"]:
                 path = change["path"]
                 source = original.get(path)
-                if path in changed or path not in allowed or not source or source.get("is_test") or path.rsplit("/", 1)[-1] in {"pyproject.toml", "pytest.ini", "conftest.py", "setup.cfg"}:
+                if path in changed or path not in allowed or not source or source.get("is_test") or path.rsplit("/", 1)[-1] in {"pyproject.toml", "pytest.ini", "conftest.py", "setup.cfg", "package.json", "tsconfig.json", "Cargo.toml", "go.mod", "pubspec.yaml", "build.gradle", "build.gradle.kts", "pom.xml"}:
                     errors.append("Patch changes an unapproved, duplicate or protected path: " + path)
                 elif change["before"] != source["content"] or change["before_sha256"] != source["sha256"]:
                     errors.append("Patch original source mismatch: " + path)
+                if source and path.endswith('.rs') and '#[cfg(test)]' in source['content'] and source['content'].partition('#[cfg(test)]')[2] != change['after'].partition('#[cfg(test)]')[2]:
+                    errors.append('Patch modified a protected Rust inline test module: ' + path)
                 if hashlib.sha256(change["after"].encode()).hexdigest() != change["after_sha256"]:
                     errors.append("Patch replacement checksum mismatch: " + path)
                 changed.add(path)

@@ -53,7 +53,7 @@ async def provision(settings):
                 params = CreateSandboxFromImageParams(image=Image.from_dockerfile(context / "Dockerfile", strict_context=True),
                     name=name, target=settings.daytona_region, resources=Resources(cpu=2, memory=4, disk=10),
                     os_user="root", public=False, env_vars={}, secrets={}, network_block_all=False,
-                    ephemeral=True, auto_stop_interval=3, ttl_minutes=20,
+                    ephemeral=True, auto_stop_interval=3, ttl_minutes=35,
                     labels={"application": "omnis", "purpose": "trusted-bootstrap"})
                 sandbox = await client.v0.create(params, timeout=600)
                 record["sandbox_id"] = sandbox.id
@@ -72,9 +72,21 @@ async def provision(settings):
                     raise RuntimeError("Docker with cgroup v2 was not ready")
                 await asyncio.sleep(1)
             progress("building_trusted_runner")
-            build = await sandbox.process.exec("docker build -t omnis-runner:py313-v1 /opt/omnis/runner", timeout=180)
+            polyglot = settings.runner_image == 'omnis-runner:polyglot-v1'
+            build_command = ('docker build -f /opt/omnis/runner/Dockerfile.polyglot -t omnis-runner:polyglot-v1 /opt/omnis/runner' if polyglot
+                             else 'docker build -t omnis-runner:py313-v1 /opt/omnis/runner')
+            build = await sandbox.process.exec(build_command, timeout=1200 if polyglot else 180)
             if build.exit_code != 0:
+                record['build_output_tail'] = build.result[-6000:]
+                journal.write_text(json.dumps(record, indent=2), encoding='utf-8')
                 raise RuntimeError("Trusted inner runner build failed")
+            if polyglot:
+                progress('checking_language_profiles')
+                acceptance = await sandbox.process.exec('python -m scripts.check_polyglot', cwd='/opt/omnis', timeout=600)
+                record['profile_acceptance'] = {'exit_code': acceptance.exit_code, 'output': acceptance.result[-12000:]}
+                journal.write_text(json.dumps(record, indent=2), encoding='utf-8')
+                if acceptance.exit_code != 0 or 'POLYGLOT_ACCEPTANCE_PASS' not in acceptance.result:
+                    raise RuntimeError('Language profile acceptance failed; no production snapshot captured')
             # No ingested source, model credential or application data has entered
             # this sandbox. Capture only this clean, reviewed controller/image.
             progress("capturing_production_snapshot")

@@ -1,107 +1,136 @@
-# OMNIS
+# OMNIS — evidence-driven software repair
 
-Aurora Software Labs' evidence-driven software repair platform.
+OMNIS reads a GitHub repository recursively, discovers supported source issues or investigates a supplied bug, proposes a source-backed plan, obtains approval, generates a patch, executes preserved tests in isolation, requests a fresh-context review and exports an inspectable Repair Proof.
 
-Submission target: December 15, 2026. The six build days are December 9–14.
+Source investigation accepts bounded UTF-8 text across languages. The original production-verified execution profile is Python/pytest. A separate polyglot image adds JavaScript/TypeScript, Java, Kotlin, C/C++, Rust, Go, R and Flutter/Dart compiler/test profiles, plus HTML/CSS validation. Its actual cloud activation and acceptance are recorded in PROJECT_STATUS.md; implemented profiles do not establish compatibility with every framework or dependency.
 
-OMNIS implements a controlled repository-investigation and repair pipeline: source intelligence, structured issue/diagnosis/planning, exact-plan approval, isolated baseline/repair tests, scoped security checks, independent review, Repair Proof and release approval. The interface includes source/architecture/diff/verification/proof views and real backend activity.
+## Live application and demonstrated result
 
-Implementation is not the same as demonstrated readiness. **No live autonomous verified repair has completed yet:** working model keys and a usable Docker host are still required. See [feature status](docs/FEATURE_MATRIX.md) and [actual testing](TESTING.md).
+- Website: https://auroraomnis.pages.dev
+- API: https://omnis-api-ydl4.onrender.com
+- Identity: Firebase Authentication, project `omnis-asl`.
+- Persistence: Firestore Standard, `(default)` database, Mumbai `asia-south1`.
+- Execution: disposable Daytona hosts around a restricted inner Docker runner.
+- Verified live model route: Groq `openai/gpt-oss-120b`, including a separate fresh-context review request.
 
-- [Authoritative six-day plan](PROJECT_PLAN.md)
-- [Architecture](ARCHITECTURE.md)
-- [Current status](PROJECT_STATUS.md)
-- [Tasks](TASKS.md)
-- [Decisions](DECISIONS.md)
-- [Testing](TESTING.md)
-- [Agent contracts](docs/AGENT_CONTRACTS.md)
-- [Database and ownership](docs/DATABASE.md)
-- [API](docs/API.md)
-- [Deployment](docs/DEPLOYMENT.md)
-- [Demonstration guide](docs/DEMO_GUIDE.md)
+Actual production run `5a232125-e64c-4b2c-9533-f8ed9500a6ea` repaired the deliberately faulty `aurorasoftware-labs/test` repository at `889a2e3598713f044d9b51e3c6931d604f14b489`: **4 failed / 4 passed before; 8 passed after**, tests unchanged, both execution hosts deleted, independent review approved, proof `VERIFIED`. The downloaded bundle's offline verifier recomputed that status and valid integrity. This establishes that case within the stated checks, not correctness for arbitrary repositories.
 
-## Run locally on Windows
+The dashboard redesign, profile registration and optional automatic publication are additions after that run. See [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) for their actual deployment and acceptance status. Do not treat implemented code or unit-test doubles as a live GitHub publication result.
 
-Installed and checked on this computer: Node 24.19.0, npm 11.17.0 and Python 3.15.0. Current pinned FastAPI/Pydantic dependencies work on this interpreter. IntelliJ IDEA or VS Code can open this folder; Flutter is not part of this web stack.
+## Using the application
 
-From the project root in PowerShell:
+1. Create an account with your full name, organisation name, email and password. Role/title is optional. Google sign-in is also available; its organisation profile can be completed in My profile.
+2. Choose Light, Dark or System appearance. Light is the default for a new user; explicit choices are remembered locally and saved to the signed-in account.
+3. Open **My AI keys** and save your own Gemini, Groq or OpenRouter key. It is encrypted and linked to your authenticated account. Select the provider/model in Configuration. Missing account keys never fall back to operator keys.
+4. Connect GitHub in Configuration for private repositories, repository browsing or publication. Public repositories can be inspected without a connection, subject to GitHub rate limits.
+5. Choose **New investigation → GitHub repository**, enter `owner/repository` and select the branch. **Find issues automatically** is enabled by default: no bug description is required. Disable it to supply a known issue. Automatic findings list real file/line references, confidence and coverage; the AI then investigates a bounded repair context.
+6. Inspect the source, diagnosis and plan. Approve that exact plan. Choose manual release, an automatic draft PR, or an automatic publish-and-merge policy for this investigation.
+7. Read baseline/repaired test output, scoped security checks and independent review. A missing, failed, rejected or mismatched result cannot become fully verified.
+8. Download JSON, HTML or the complete source/patch/proof ZIP. GitHub publication needs your own connection with suitable permissions and operator-enabled publication.
+
+Guest demo sessions expire, are isolated from signed-in accounts, and use the real bundled sample. They cannot connect GitHub or publish repairs. Guest AI uses no account or operator keys; source exploration and honest incomplete evidence remain available.
+
+## How code is fetched from GitHub
+
+The application uses the GitHub REST API. It does **not** run `git clone`, install the repository's dependencies, import its Python modules or execute its scripts on the API host.
+
+1. The browser sends a validated repository slug and branch to `POST /api/runs`, along with the issue. The backend verifies the user's Firebase ID token and creates an owner-scoped run in Firestore.
+2. The worker retrieves only that owner's encrypted GitHub connection, if present. The backend decrypts the token using its stable credential secret. A different user's token is never substituted. Public ingestion can omit the token.
+3. `GET /repos/{owner}/{repo}/commits/{branch}` resolves the selected branch to an exact 40-character commit SHA and tree SHA. A later branch update cannot silently alter the captured investigation.
+4. `GET /repos/{owner}/{repo}/git/trees/{tree_sha}?recursive=1` obtains the file inventory. Symlinks, unsafe paths, hidden folders, generated directories, lock files and unsupported/binary files are excluded. Common source formats are prioritised. The recursive inventory includes nested folders; binary, credential and generated paths are excluded.
+5. Eligible blobs are fetched with `GET /repos/{owner}/{repo}/git/blobs/{blob_sha}`. Base64 is decoded and its Git blob hash is recomputed before accepting the bytes. UTF-8 source is then assigned a SHA-256 content hash.
+6. Recursive inspection is bounded to **120 files / 1,000,000 source bytes**, **48,000 bytes per file**, and **2 MB per GitHub response**. Python syntax/local-import, JS/TS relative-import and Markdown file-link checks operate on this captured source. Findings are static evidence or hypotheses, not executed test results. Unknown external modules, dynamic loaders, generated files and business logic require further investigation. Inspection coverage and truncation are recorded. The repair snapshot remains at most **24 files / 180,000 bytes**, prioritising findings and preserved tests. Large repositories need smaller scoped investigations; OMNIS does not claim to inspect every file or prove the absence of all bugs.
+7. Python's `ast.parse` extracts functions, classes, import relationships, syntax errors and test-file inventory without importing or executing the source. The UI displays the captured files and architecture map.
+8. Model context is selected from the captured source, bounded to 12 files/90,000 source bytes and the overall request limit. Repository text and model output are treated as untrusted data. Model JSON, file paths and citation line bounds are validated; these checks do not independently prove semantic correctness.
+9. The plan/source hashes are bound to human approval. The original snapshot is uploaded as bounded data to a trusted disposable cloud host, then executed only in restricted inner Docker. Provider keys and GitHub/database credentials do not enter that test container.
+10. Patch paths and original hashes must match the approved source. Original tests and test configuration are protected. Baseline and repaired execution reports are bound to their respective snapshot hashes, and fresh-context review receives objective source/diff/test evidence.
+
+Primary implementation: [backend/repository.py](backend/repository.py), [backend/integrations.py](backend/integrations.py), [backend/worker.py](backend/worker.py), [backend/daytona_runner.py](backend/daytona_runner.py).
+
+## Publication and automatic merging
+
+Publication is disabled unless `OMNIS_ALLOW_GITHUB_RELEASE=true` on the backend. Enabling it makes the feature available; it does not authorise changes to every connected repository.
+
+Each investigation defaults to **manual release**. When approving its plan, the owner can explicitly authorise an automatic draft PR or automatic publication and merge. That immutable consent records the owner, repository, base branch, source hash and plan hash. A guest cannot grant it. Old investigations do not acquire consent retroactively.
+
+Before publication, the backend recomputes proof eligibility and atomically claims the exact proof once. It uses GitHub's Git Data API to create replacement blobs, a tree based on the pinned original commit, one child commit and a dedicated `codex/omnis-…` branch. It then creates a PR against the selected base. A partially completed external action is recorded and is not replayed blindly after restart.
+
+Automatic merging requires `VERIFIED` without warnings. It checks that the base is still the tested revision, refuses protected branches or applicable branch rules, and waits a bounded period for reported GitHub statuses/check runs. It uses a **non-force fast-forward** of the exact tested child commit; concurrent unrelated branch advancement is rejected instead of introducing untested base changes. No settings are changed to bypass GitHub rules. If checks remain pending or GitHub refuses the update, the PR stays available for normal review with a recorded reason.
+
+Use a repository-scoped fine-grained token. Reading source needs Contents read; creating commits/PRs needs Contents and Pull requests write; automated merge readiness also reads Checks and Commit statuses. Required permissions and repository rules are ultimately enforced by GitHub. The organisation profile label does not grant shared repository access.
+
+OMNIS does not call a repaired repository's hosting/deployment API. Your own workflows may run after a branch changes, according to that repository's configuration.
+
+## Accounts, organisation profiles and Firestore
+
+Firebase Authentication stores account credentials. Passwords are never saved in Firestore profiles. The browser obtains a Firebase ID token; the API verifies it and derives the owner UID and account email.
+
+Registration collects required full name and organisation name plus optional role/title. The API validates and trims them, then stores the private profile in `profiles/{uid}` under `preferences.profile`, including the authenticated email and update time. Theme, notifications and model choices are other owner preference fields. Editing one preference preserves the others.
+
+Profile reads/writes require the authenticated owner. Browser Firestore CRUD remains denied by the deployed rules; the server uses its restricted runtime service account and applies ownership checks. The Mumbai database and billing configuration are unchanged by this feature. SQLite is the explicit local-development adapter.
+
+GitHub credentials are encrypted separately at `profiles/{uid}/credentials/github`. AI credentials are one encrypted, owner-bound envelope at `profiles/{uid}.preferences._model_credentials`; the private field is excluded from preferences responses and exports. The server encryption secret stays in deployment secrets. Each model stage reloads only its run owner’s keys, including fresh-context review. Account deletion/revocation at the provider is separate from removing the saved key. An already-sent request may finish after removal. No compatible endpoint, legacy operator key or another user’s key is substituted. Service-account JSON and keys never belong in frontend `VITE_` variables, public source, proof exports or chat.
+
+## Architecture and limits
+
+React/TypeScript/Vite frontend, FastAPI modular monolith, one persistent worker, Firebase identity/Firestore persistence and a separate execution boundary. The API never joins a Docker group. The inner runner uses no network, a nonroot user, read-only source/root filesystem, dropped capabilities, no-new-privileges and bounded CPU/memory/PIDs/output/time.
+
+The reviewer gets a fresh request without repair reasoning or diagnostic conclusions. Security checks cover changed-source AST and selected dangerous/secret patterns; a dependency vulnerability audit or full security assessment is not claimed. Evidence hashes establish consistency, not signatures, trusted authorship or universal correctness.
+
+Render Free can sleep when idle. Daytona free credits are finite. No always-on reliability or permanent free compute guarantee is implied. Gemini 3.8 is configured but its live request failed; OpenRouter live execution remains unverified. Unknown provider cost is reported as unknown.
+
+## Local development
+
+Use Node/npm and the pinned Python environment. Repository code must still execute only through the configured isolated runner.
 
 ```powershell
-# First-time setup only (already completed on this computer):
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.lock.txt
 npm ci
-
-# Start both services:
 .\.venv\Scripts\python.exe scripts\dev.py
 ```
 
-Open **http://127.0.0.1:5173/**. API documentation: http://127.0.0.1:8000/docs. Stop the launcher with Ctrl+C before starting a second instance. Both ports must be free. The launcher generates a random local backend token in the ignored `.env` file on first run. No shell activation or system Python changes are required.
-
-Choose **New investigation → Checkout fixture → Start investigation** to inspect the bundled defect. Or choose a public GitHub Python repository using `owner/repository` and its branch. Ingestion reads source text, parses symbols, and identifies test files without importing, installing or executing that repository.
-
-With no model configured, source indexing completes and the investigation pauses at **Model setup needed**. This is expected behavior. Test files are source evidence, not executed test results.
-
-## Environment variables
-
-Edit `.env` locally. Never commit it or paste keys into chat. `.env.example` describes the supported variables.
-
-| Variable | Purpose |
-| --- | --- |
-| `OMNIS_DEV_TOKEN` | Random local access token, at least 32 characters; generated by launcher |
-| `OMNIS_MODEL_API_KEY` | Backend-only key for your chosen compatible provider; optional for indexing |
-| `OMNIS_MODEL_NAME` | Exact model name; required alongside key to enable AI calls |
-| `OMNIS_MODEL_BASE_URL` | HTTPS API base URL, defaults to `https://api.openai.com/v1` |
-| `OMNIS_GITHUB_TOKEN` | Optional backend-only GitHub token; public API works without it subject to rate limits |
-| `OMNIS_DATABASE_PATH` | Optional override for the local SQLite database path |
-
-The router supports Gemini, Groq, OpenRouter and a configurable OpenAI-compatible endpoint. Configure only a provider/quota approved for this project. Calls can consume provider credits; unknown cost is never shown as zero. No paid subscription was activated, and no live model call has succeeded yet.
-
-After configuring a model, restart both services, open a waiting run and choose **Resume**. Model output must pass schema, path and source-line checks. Approval binds to the plan and source snapshot. Isolated execution starts only with a ready runner; otherwise the run pauses honestly. A failed test, rejected review, missing check or integrity mismatch cannot yield full verification.
-
-## Local mode and persistence
-
-This is an explicitly **single-operator development workspace**, not a production authentication implementation. The development proxy forwards a private backend token; it is not included in the frontend bundle. Cross-origin requests are rejected. Keep both services on loopback.
-
-Development data lives in `.omnis/workspace.sqlite3` and survives restarts. The schema separates runs, events, artifacts, approvals and model usage. A single worker consumes persisted queued runs. Interrupted active stages become failed on restart rather than silently replaying requests. Do not start multiple workers against this database.
-
-Firebase replaces Supabase at the owner's request. The `omnis-asl` cloud project has deployed email/password and Google authentication configuration and a Standard Firestore database in Mumbai, with billing disabled. Live cloud email/password signup, sign-in and backend token validation passed a temporary-account smoke check. Three real local Firebase emulator integration tests also passed. Cloud worker persistence requires dedicated server credentials; SQLite remains the local adapter until those are configured.
-
-For provider variables, Firebase runtime credentials, the restricted runner and release controls, see [.env.example](.env.example). Never put service-account JSON or model keys in frontend code. Firebase browser configuration contains public identifiers, not Admin credentials.
-
-## Checks
+Open http://127.0.0.1:5173. API docs: http://127.0.0.1:8000/docs. Keep development services on loopback, and stop the launcher before starting another copy. Existing ignored configuration is preserved.
 
 ```powershell
 npm run build
 .\.venv\Scripts\python.exe -m pytest
-
-# Optional real network checks (public GitHub read-only):
-.\.venv\Scripts\python.exe -m scripts.check_github pallets/itsdangerous --branch main
-# Requires services already running; creates a clearly named ingestion smoke-check run:
-.\.venv\Scripts\python.exe -m scripts.smoke_http
-
-# After Docker virtualization and the trusted runner image are ready:
-.\.venv\Scripts\python.exe -m scripts.check_runner
+.\.venv\Scripts\python.exe -m scripts.check_source_secrets
 ```
 
-Pytest discovers only `backend/tests`; it never executes the intentionally defective tests inside `fixtures/`. The test model double exists only in backend tests, not in production behavior. See TESTING.md for actual results and limitations.
+The portable proof bundle includes a standalone verifier: `python verify.py evidence.json`. It checks consistency without executing repository source. A consistent incomplete export can still be `NOT_VERIFIED`.
 
-## Source layout
+## Configuration and project records
 
-- `frontend/`: React interface, API client, React Flow stages and local Monaco viewer.
-- `backend/`: FastAPI routes, settings, contracts, SQLite store, indexing and model worker.
-- `fixtures/checkout/`: deliberately defective demonstration source; inspect only until sandbox execution exists.
-- `scripts/`: local startup and read-only integration checks.
+Use [.env.example](.env.example) as the variable reference; deploy secrets through backend secret storage only. Hosted frontend API calls use the Cloudflare same-origin proxy. Firebase project: `omnis-asl`; Firestore database: `(default)`, Standard, `asia-south1`. Single-worker operation is required until distributed leasing is implemented.
 
-## Remaining live delivery gates
+- [Authoritative six-day schedule](PROJECT_PLAN.md)
+- [Current implementation and deployment status](PROJECT_STATUS.md)
+- [Actual commands and verification](TESTING.md)
+- [Architecture](ARCHITECTURE.md)
+- [API](docs/API.md)
+- [Database and ownership](docs/DATABASE.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Daytona runner](docs/DAYTONA_RUNNER.md)
+- [Demo guide](docs/DEMO_GUIDE.md)
 
-Supply working model access, resolve Docker's unavailable virtualization or configure an isolated remote runner, connect Firebase worker credentials, perform actual successful/rejected end-to-end repairs, and approve the concrete frontend/API publication. Deployment files and the demonstration guide are prepared. A final recording and presentation must describe actual completed results; no synthetic unit-test outcome is a live demonstration.
+Build December 9–14, 2026; submit December 15. The six-day plan overrides the original longer phase durations.
 
+## Language execution profiles
 
-## Account login and guest demo
+The polyglot image installs fixed tools before any user source enters it. Runtime dependencies are offline: missing packages fail explicitly. The runner never runs a repository-provided shell command on the API host.
 
-Open the preview and choose Firebase email/password sign-in (or create an account), Google sign-in, or **Try demo workspace**. Guest sessions open a new real checkout-source investigation, are isolated from account data, and cannot connect GitHub credentials or publish changes. Guest AI is disabled by default; no diagnosis or tests are invented. The startup script creates private random backend secrets when creating a new .env. Existing configuration is preserved.
+| Source | Isolated profile | Scope |
+|---|---|---|
+| Python | pytest + syntax compilation | Existing preserved pytest tests |
+| JavaScript | Node syntax checks + node:test/TAP | Standard Node tests; framework dependencies must already exist |
+| TypeScript | tsc + emitted Node tests | NodeNext/ES2022; no arbitrary build hooks |
+| Java / Kotlin | javac / kotlinc + JUnit Platform | Existing JUnit tests, installed standard toolchains |
+| C / C++ | GCC / G++ + test executables | Test source programs; no arbitrary Make/CMake hooks |
+| Rust | cargo test --offline / rustc --test | Available offline crates or standard library |
+| Go | go test -json | Available offline modules or standard library |
+| R | Rscript parsing + existing test scripts | Base R; test counts describe scripts, not assertion counts |
+| Flutter / Dart | Offline pub resolution, analysis and tests | Cached SDK packages; no Android/iOS device builds, signing or deployment |
+| HTML / CSS | HTML validation + CSS parsing | Build/static evidence only, zero invented browser behavior tests |
 
-Proof exports now include a portable ZIP with source snapshots, reports, checksums and a standalone standard-library verifier. Run `python verify.py evidence.json` inside the extracted bundle to check consistency without executing source. A consistent export may still be NOT_VERIFIED.
-
-Docker setup, the service-account page, the two login paths and production gates are explained in [Setup and production](docs/SETUP_AND_PRODUCTION.md). `python -m scripts.check_production` is a read-only preflight; current local settings intentionally do not pass public production gates. Render's free blueprint is a demonstration preview, not an always-on production deployment.
+The Python image retains 256 MiB / 64 PIDs. The polyglot image uses an explicitly bounded larger profile (1,536 MiB / 256 PIDs, 180-second outer execution limit) and an in-container writable build area. Both keep nonroot execution, no network, no secrets/socket, read-only captured source, dropped capabilities and no-new-privileges. Compilation output executes only inside that same restricted container. Zero executed tests cannot produce VERIFIED.

@@ -16,8 +16,10 @@ def prepare_patch(index: dict, plan: dict, repair: Repair) -> dict:
         if not safe_path(path) or path not in allowed or path not in files or path in seen:
             raise ValueError("Repair targeted an unsafe, duplicate, unapproved or uninspected path.")
         original = files[path]
-        if original["is_test"] or path.split("/")[-1] in {"pyproject.toml", "pytest.ini", "conftest.py", "setup.cfg"}:
+        if original["is_test"] or path.split("/")[-1] in {"pyproject.toml", "pytest.ini", "conftest.py", "setup.cfg", "package.json", "tsconfig.json", "Cargo.toml", "go.mod", "pubspec.yaml", "build.gradle", "build.gradle.kts", "pom.xml"}:
             raise ValueError("Automated repair may not modify baseline tests or test configuration.")
+        if path.endswith('.rs') and '#[cfg(test)]' in original['content'] and original['content'].partition('#[cfg(test)]')[2] != replacement.content.partition('#[cfg(test)]')[2]:
+            raise ValueError('Automated repair may not modify the Rust inline test module.')
         if replacement.original_sha256 != original["sha256"]:
             raise ValueError("Repair did not match the approved original source hash.")
         if len(replacement.content.encode("utf-8")) > 48000 or "\x00" in replacement.content:

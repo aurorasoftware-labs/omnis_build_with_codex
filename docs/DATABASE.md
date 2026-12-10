@@ -1,5 +1,7 @@
 # Persistence and ownership
 
+Registration profile data is stored privately at `profiles/{uid}` under `preferences.profile`: full_name, organization_name, optional role, the authenticated email and updated_at. Theme (`light`, `dark`, `system`), notifications and model choices remain separate preference fields. The API derives UID/email from authentication; submitted profile fields cannot change account identity. Organisation names are profile labels, not shared team membership or cross-user access grants. Browser Firestore CRUD remains denied. No new database, rules deployment or billing change is needed.
+
 Firebase replaces Supabase by owner request. The selected cloud database is Firestore Standard `(default)` in Mumbai. Standard/default was chosen to preserve the unbilled Spark setup and because this implementation needs ordinary documents/transactions rather than Enterprise pipeline queries.
 
 ## Firestore collections
@@ -29,3 +31,5 @@ Password accounts use salted scrypt hashes; sessions store only random-token has
 Set `OMNIS_AUTH_MODE=firebase`, `OMNIS_STORAGE_BACKEND=firestore`, `OMNIS_FIREBASE_PROJECT_ID=omnis-asl`, and a backend-only `OMNIS_FIREBASE_CREDENTIALS` path or application-default credentials. Keep credential files inside `.omnis/` or in deployment secret storage. `OMNIS_CREDENTIAL_KEY` is a separate stable encryption secret for stored GitHub access tokens.
 
 Firebase Auth public-key verification can identify users without an Admin private key; optional revoked-token checking requires Admin credentials. Signature/issuer/audience/expiry/authentication-time checks remain mandatory. Firestore data access requires actual runtime credentials. Local emulators are accepted only through explicit development settings and loopback endpoints.
+
+Per-account AI keys: `profiles/{uid}.preferences._model_credentials` is an encrypted owner-bound envelope (Gemini/Groq/OpenRouter). The browser has no Firestore CRUD access; authenticated backend key routes return configured booleans only. Preference APIs omit underscore-prefixed private fields. No model or runner artifact contains that envelope. The server stable credential secret remains in deployment secrets.

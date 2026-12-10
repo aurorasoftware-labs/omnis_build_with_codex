@@ -8,7 +8,8 @@ from backend.config import ROOT
 BUILD_FILES = (
     "backend/config.py", "backend/contracts.py", "backend/repository.py", "backend/sandbox.py", "backend/storage.py",
     "backend/requirements.lock.txt", "runner/Dockerfile", "runner/entrypoint.py",
-    "scripts/daytona_execute.py", "deploy/daytona/requirements.txt", "deploy/daytona/Dockerfile",
+    "runner/Dockerfile.polyglot", "runner/polyglot_entrypoint.py", "runner/webcheck.cjs",
+    "scripts/daytona_execute.py", "scripts/check_polyglot.py", "deploy/daytona/requirements.txt", "deploy/daytona/Dockerfile",
 )
 
 
