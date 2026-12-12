@@ -12,6 +12,8 @@ from backend.contracts import RunInput
 from backend.storage import Conflict, Store
 
 LIVE_PREFIX = "demo-live-"
+DemoProvider = Literal["groq", "gemini", "openrouter"]
+DEMO_PROVIDERS = ("groq", "gemini", "openrouter")
 
 
 class DemoLimitReached(Conflict):
@@ -20,7 +22,7 @@ class DemoLimitReached(Conflict):
 
 class PublicDemo(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="OMNIS_PUBLIC_DEMO_", env_ignore_empty=True)
-    provider: Literal["groq", "gemini", "openrouter"] = "groq"
+    provider: DemoProvider = "groq"
     total_runs: int = Field(default=0, ge=0, le=30)
     expires_at: AwareDatetime | None = None
     whatsapp: str = Field(default="", pattern=r"^(?:[1-9][0-9]{7,14})?$")
@@ -32,12 +34,23 @@ class PublicDemo(BaseSettings):
         message = urlencode({"text": "Hi, the public OMNIS live demo has reached its limit. Could you make another run available?"})
         return f"https://wa.me/{self.whatsapp}?{message}"
 
-    def enabled(self, base):
-        key = getattr(base, self.provider + "_api_key")
-        if self.provider == "openrouter" and base.openrouter_model != "openrouter/free" and not base.openrouter_model.endswith(":free"):
+    def enabled(self, base, provider=None):
+        provider = provider or self.provider
+        key = getattr(base, provider + "_api_key")
+        if provider == "openrouter" and base.openrouter_model != "openrouter/free" and not base.openrouter_model.endswith(":free"):
             return False
         window_open = self.expires_at is None or datetime.now(timezone.utc) < self.expires_at
         return bool(key.get_secret_value() and self.total_runs and window_open)
+
+    def providers(self, base):
+        return [name for name in DEMO_PROVIDERS if self.enabled(base, name)]
+
+    def provider_for(self, uid):
+        selected, separator, _ = uid.removeprefix(LIVE_PREFIX).partition("-")
+        return selected if separator and selected in DEMO_PROVIDERS else self.provider
+
+    def permits(self, base, uid):
+        return uid.startswith(LIVE_PREFIX) and self.enabled(base, self.provider_for(uid))
 
     def exhausted(self, store):
         if isinstance(store, Store):
@@ -49,8 +62,8 @@ class PublicDemo(BaseSettings):
         snapshot = store.db.collection("demo_quotas").document("public-checkout").get()
         return snapshot.exists and snapshot.get("used") >= self.total_runs
 
-    def reserve(self, store, base):
-        if not self.enabled(base):
+    def reserve(self, store, base, provider=None):
+        if not self.enabled(base, provider):
             raise Conflict("The live demo is unavailable. The recorded repair and source explorer are available.")
         exhausted = "The public demo has reached its run limit. View the recorded repair or explore the source."
         if isinstance(store, Store):
@@ -76,11 +89,12 @@ class PublicDemo(BaseSettings):
 
     def model_settings(self, store, base, uid, *, fixed_fixture=False):
         scoped = account_settings(store, base, uid)
-        if not (uid.startswith(LIVE_PREFIX) and fixed_fixture and self.enabled(base)):
+        if not (fixed_fixture and self.permits(base, uid)):
             return scoped
-        key_field = self.provider + "_api_key"
+        provider = self.provider_for(uid)
+        key_field = provider + "_api_key"
         return scoped.model_copy(update={
-            "provider": self.provider, "reviewer_provider": self.provider, "reviewer_model": "",
+            "provider": provider, "reviewer_provider": provider, "reviewer_model": "",
             key_field: getattr(base, key_field), "model_attempts": 1,
         })
 

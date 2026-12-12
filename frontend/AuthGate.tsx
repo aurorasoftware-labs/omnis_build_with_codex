@@ -5,6 +5,8 @@ import { AuthContext, type User } from './auth-context';
 import { ThemeToggle } from './Theme';
 
 type DemoStatus = { demo_limit_reached?: boolean; demo_reset_url?: string | null };
+const DEMO_PROVIDERS = { groq: 'Groq', gemini: 'Gemini', openrouter: 'OpenRouter' };
+type DemoProvider = keyof typeof DEMO_PROVIDERS;
 
 function resetLink(status: DemoStatus) {
   const url = status.demo_reset_url || '';
@@ -15,6 +17,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState('');
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [liveDemoEnabled, setLiveDemoEnabled] = useState(false);
+  const [demoProviders, setDemoProviders] = useState<DemoProvider[]>([]);
+  const [demoProvider, setDemoProvider] = useState<DemoProvider>('groq');
   const [limitReached, setLimitReached] = useState(false);
   const [demoResetLink, setDemoResetLink] = useState('');
   const [user, setUser] = useState<User | null>(null);
@@ -29,10 +33,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => { let active = true; void (async () => {
     try {
-      const config = await api<DemoStatus & { mode: string; demo_enabled: boolean; demo_live_models?: boolean }>('/auth/config');
+      const config = await api<DemoStatus & {
+        mode: string; demo_enabled: boolean; demo_live_models?: boolean;
+        demo_live_providers?: DemoProvider[]; demo_live_default?: DemoProvider | null;
+      }>('/auth/config');
       if (active) {
         setMode(config.mode); setDemoEnabled(config.demo_enabled); setLiveDemoEnabled(Boolean(config.demo_live_models));
         setLimitReached(Boolean(config.demo_limit_reached)); setDemoResetLink(resetLink(config));
+        setDemoProviders(config.demo_live_providers ?? []);
+        if (config.demo_live_default) setDemoProvider(config.demo_live_default);
       }
       if (config.mode === 'firebase') await (await import('./firebaseClient')).ready();
       try { const me = await api<User>('/auth/me'); if (active) setUser(me); } catch { /* Sign-in screen is expected. */ }
@@ -67,7 +76,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     try {
       if (mode === 'firebase') await (await import('./firebaseClient')).logout();
       clearApiCache();
-      setUser(await api<User>(live ? '/auth/demo?live=true' : '/auth/demo', { method: 'POST' }));
+      setUser(await api<User>(live ? `/auth/demo?live=true&provider=${demoProvider}` : '/auth/demo', { method: 'POST' }));
       setPassword('');
     } catch (err) {
       const status = err instanceof ApiError ? err.payload as DemoStatus | null | undefined : null;
@@ -84,7 +93,14 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       <h3>Try OMNIS without an account</h3>
       <a className="button primary" href="/recorded-demo.html"><ShieldCheck size={17} />View completed repair</a>
       {demoEnabled && <button className="button ghost" type="button" disabled={busy} onClick={() => void enterDemo()}><Search size={17} />Explore demo workspace</button>}
-      {demoEnabled && liveDemoEnabled && <button className="button ghost" type="button" disabled={busy} onClick={() => void enterDemo(true)}><LockKeyhole size={17} />Run live demo</button>}
+      {demoEnabled && liveDemoEnabled && <>
+        {demoProviders.length > 0 && <label>Live demo provider
+          <select value={demoProvider} disabled={busy} onChange={event => setDemoProvider(event.target.value as DemoProvider)}>
+            {demoProviders.map(provider => <option key={provider} value={provider}>{DEMO_PROVIDERS[provider]}</option>)}
+          </select>
+        </label>}
+        <button className="button ghost" type="button" disabled={busy} onClick={() => void enterDemo(true)}><LockKeyhole size={17} />Run live demo</button>
+      </>}
       {limitReached && <div role="status">
         <p>The live demo has used all its available runs.</p>
         {demoResetLink && <a className="button ghost" href={demoResetLink} target="_blank" rel="noopener noreferrer">Request more runs on WhatsApp</a>}

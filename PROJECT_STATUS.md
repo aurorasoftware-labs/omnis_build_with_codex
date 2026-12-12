@@ -1,7 +1,9 @@
 # Workbench update — December 12, 2026
 
-- The public live path can reuse the selected provider already configured in Render. The owner selected Groq, five shared live runs without an expiry, and a WhatsApp request link when the quota is exhausted. The contact is configured at runtime.
-- The public submission demo is deployed from GitHub commit `d64db5f3bd07544e9c092975e53690a38fb0d72f`. Render deploy `dep-dcei3q8n74is738gaksg` reached live. The recorded repair and a fresh source-only Firestore guest session passed a public browser check. Dedicated-key live execution is disabled in production.
+- The public live demo offers a picker for configured Groq, Gemini and OpenRouter credentials. The choice stays fixed for the run. The same five shared slots and WhatsApp request flow apply.
+
+- The public live path uses the existing Groq credential in Render, with five shared live runs, no expiry, and a WhatsApp request link when the quota is exhausted. Release `d6db99050c24a2daea210004840644e26feea164` reached live in Render deploy `dep-dcej8hff3r2c73ctrmcg`. The public launch button was verified without reserving a run. The contact is configured at runtime.
+- The recorded repair and source-only Firestore demo first went live on commit `d64db5f3bd07544e9c092975e53690a38fb0d72f` and passed a public browser check.
 
 - Added a before/after verification dashboard, history filters and approval queue, investigation recovery and duplication, source-to-diff navigation, and an owner-only compact HTML proof summary.
 - Moved the SQLite publication approval extension into the API adapter. The recomputed trusted snapshot remains `omnis-docker-708f42599edf18e730c9`, matching the existing Render configuration.

@@ -97,8 +97,11 @@ def test_demo_disabled_or_missing_signing_key(settings, enabled, key):
         assert client.post("/api/auth/demo").status_code == 503
 
 
-def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkeypatch):
-    settings.groq_api_key = SecretStr("unit-test-demo-key")
+@pytest.mark.parametrize("selected_provider", ["groq", "gemini", "openrouter"])
+def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkeypatch, selected_provider):
+    for name in ("groq", "gemini", "openrouter"):
+        setattr(settings, name + "_api_key", SecretStr(f"unit-test-{name}"))
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_PROVIDER", "groq")
     monkeypatch.setenv("OMNIS_PUBLIC_DEMO_TOTAL_RUNS", "1")
     monkeypatch.setenv("OMNIS_PUBLIC_DEMO_WHATSAPP", "15550101234")
     monkeypatch.delenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", raising=False)
@@ -108,7 +111,7 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
 
     async def generate(provider, stage, context, schema):
         name, _, _, key = provider.selection(stage)
-        assert name == "groq" and key == "unit-test-demo-key"
+        assert name == selected_provider and key == f"unit-test-{selected_provider}"
         assert provider.settings.model_attempts == 1
         model_calls.append(stage)
         return await TestProvider().generate(stage, context, schema)
@@ -116,15 +119,17 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
     monkeypatch.setattr(RouterProvider, "generate", generate)
     app = create_app(settings, start_worker=False)
     with TestClient(app) as explorer, TestClient(app) as visitor:
-        assert explorer.get("/api/auth/config").json()["demo_live_models"]
+        config = explorer.get("/api/auth/config").json()
+        assert config["demo_live_models"] and config["demo_live_default"] == "groq"
+        assert config["demo_live_providers"] == ["groq", "gemini", "openrouter"]
         assert explorer.post("/api/auth/demo").status_code == 200
         read_only = explorer.get("/api/runs").json()[0]
         asyncio.run(Worker(app.state.store, settings).process(read_only["id"]))
         assert model_calls == []
-        visitor.post("/api/auth/demo?live=true").raise_for_status()
+        visitor.post(f"/api/auth/demo?live=true&provider={selected_provider}").raise_for_status()
         live = visitor.get("/api/runs").json()[0]
         assert live["source"] == "fixture"
-        assert visitor.get("/api/auth/me").json()["uid"].startswith("demo-live-")
+        assert visitor.get("/api/auth/me").json()["uid"].startswith(f"demo-live-{selected_provider}-")
         assert visitor.post("/api/auth/demo?live=true").status_code == 409
         assert visitor.post("/api/runs", json=REQUEST).status_code == 403
         assert explorer.get(f"/api/runs/{live['id']}").status_code == 404
@@ -141,7 +146,8 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
         config = another.get("/api/auth/config").json()
         assert not config["demo_live_models"] and config["demo_limit_reached"]
         assert config["demo_reset_url"].startswith("https://wa.me/15550101234?text=")
-        exhausted = another.post("/api/auth/demo?live=true")
+        other_provider = "openrouter" if selected_provider == "groq" else "groq"
+        exhausted = another.post(f"/api/auth/demo?live=true&provider={other_provider}")
         assert exhausted.status_code == 429 and exhausted.json()["demo_reset_url"] == config["demo_reset_url"]
         assert another.post("/api/auth/demo").status_code == 200
 

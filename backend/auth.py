@@ -70,10 +70,10 @@ class Identity:
     def demo_available(self):
         return self.settings.demo_enabled and self.demo_key() is not None
 
-    def demo_session(self, *, live=False):
+    def demo_session(self, *, live_provider=None):
         if not self.demo_available:
             raise HTTPException(503, "Demo access is not configured on this server")
-        prefix = "demo-live-" if live else "demo-"
+        prefix = f"demo-live-{live_provider}-" if live_provider else "demo-"
         principal = Principal(prefix + uuid4().hex, "", "Demo visitor", True)
         lifetime = max(5, min(self.settings.demo_session_minutes, 120)) * 60
         payload = base64.urlsafe_b64encode(json.dumps({"uid": principal.uid, "exp": int(time.time()) + lifetime}, separators=(",", ":")).encode()).decode().rstrip("=")
@@ -90,7 +90,7 @@ class Identity:
             if not hmac.compare_digest(signature, expected):
                 return None
             data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-            if not re.fullmatch(r"demo-(?:live-)?[a-f0-9]{32}", data["uid"]) or not isinstance(data["exp"], int) or not time.time() < data["exp"] <= time.time() + 7201:
+            if not re.fullmatch(r"demo-(?:live-(?:(?:groq|gemini|openrouter)-)?)?[a-f0-9]{32}", data["uid"]) or not isinstance(data["exp"], int) or not time.time() < data["exp"] <= time.time() + 7201:
                 return None
             return Principal(data["uid"], "", "Demo visitor", True)
         except (ValueError, KeyError, TypeError, UnicodeError):

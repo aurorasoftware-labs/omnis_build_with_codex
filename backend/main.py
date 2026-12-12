@@ -25,7 +25,7 @@ from backend.model_settings import ModelChoice, model_catalog, effective_setting
 from backend.readiness import require_safe_production
 from backend.proof import html_report
 from backend.proof_summary import proof_summary_html
-from backend.public_demo import LIVE_PREFIX, DemoLimitReached, PublicDemo, is_sample, sample_request
+from backend.public_demo import LIVE_PREFIX, DemoLimitReached, DemoProvider, PublicDemo, is_sample, sample_request
 from backend.run_history import proof_statuses
 from backend.sandbox import configured_runner
 from backend.storage import Conflict
@@ -161,27 +161,30 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
 
     @app.get("/api/auth/config")
     def auth_config():
-        live_demo = identity.demo_available and public_demo.enabled(settings)
-        exhausted = live_demo and public_demo.exhausted(store)
+        providers = public_demo.providers(settings) if identity.demo_available else []
+        exhausted = bool(providers) and public_demo.exhausted(store)
+        default = public_demo.provider if public_demo.provider in providers else next(iter(providers), None)
         return {"mode": settings.auth_mode, "registration_enabled": settings.auth_mode in {"password", "firebase"}, "firebase_project": settings.firebase_project_id or None,
-                "demo_enabled": identity.demo_available, "demo_live_models": live_demo and not exhausted,
+                "demo_enabled": identity.demo_available, "demo_live_models": bool(providers) and not exhausted,
+                "demo_live_providers": providers if not exhausted else [], "demo_live_default": default,
                 "demo_limit_reached": exhausted, "demo_reset_url": public_demo.reset_url if exhausted else None}
 
     @app.post("/api/auth/demo")
-    async def demo_login(request: Request, live: bool = False):
-        principal, cookie, lifetime = identity.demo_session(live=live)
+    async def demo_login(request: Request, live: bool = False, provider: DemoProvider | None = None):
+        selected = provider or public_demo.provider
+        principal, cookie, lifetime = identity.demo_session(live_provider=selected if live else None)
         if live:
             current = identity.demo_identity(request.cookies.get("omnis_demo", ""))
             if current and current.uid.startswith(LIVE_PREFIX):
                 raise Conflict("This guest session already has a live demo.")
-            if not public_demo.enabled(settings):
-                raise Conflict("The live demo is unavailable. The recorded repair and source explorer are available.")
+            if not public_demo.enabled(settings, selected):
+                raise Conflict("This demo provider is unavailable. Pick another provider or view the recorded repair.")
             try:
                 if await run_in_threadpool(public_demo.exhausted, store):
                     raise DemoLimitReached("The public demo has reached its run limit. View the recorded repair or explore the source.")
                 if not (await runner.availability())["available"]:
                     raise Conflict("The live demo is unavailable. The recorded repair and source explorer are available.")
-                await run_in_threadpool(public_demo.reserve, store, settings)
+                await run_in_threadpool(public_demo.reserve, store, settings, selected)
             except DemoLimitReached as exc:
                 return JSONResponse({"detail": str(exc), "demo_limit_reached": True, "demo_reset_url": public_demo.reset_url}, status_code=429)
         await run_in_threadpool(store.create, sample_request(), principal.uid)
@@ -232,7 +235,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.get("/api/capabilities")
     async def capabilities(principal: Principal = Depends(authenticated)):
         choice = store.preferences(principal.uid).get("model_routing") or {}
-        demo_live = principal.is_demo and principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled(settings)
+        demo_live = principal.is_demo and public_demo.permits(settings, principal.uid)
         selected = effective_settings(public_demo.model_settings(store, settings, principal.uid, fixed_fixture=demo_live), choice)
         return {"mode": settings.auth_mode, "persistence": "Cloud Firestore" if settings.storage_backend == "firestore" else "SQLite (local development)",
                 "account_model_keys_required": True,
@@ -298,7 +301,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs/{run_id}/resume")
     async def resume(run_id: str, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
-        if principal.is_demo and not (principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled(settings) and is_sample(run)):
+        if principal.is_demo and not (public_demo.permits(settings, principal.uid) and is_sample(run)):
             raise Conflict("This guest investigation can only explore recorded source.")
         if run["state"] == State.AWAITING_CONFIGURATION:
             choice = run["artifacts"].get("model_routing", {}).get("data") or store.preferences(principal.uid).get("model_routing") or {}
@@ -317,7 +320,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs/{run_id}/approve")
     async def approve(run_id: str, body: PlanApprovalInput, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
-        if principal.is_demo and not (principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled(settings) and is_sample(run)):
+        if principal.is_demo and not (public_demo.permits(settings, principal.uid) and is_sample(run)):
             raise Conflict("Only the available fixed live demo can execute a guest repair.")
         if run["state"] != State.AWAITING_APPROVAL or run["artifacts"].get("plan", {}).get("sha256") != body.plan_hash:
             raise Conflict("Approval must match the current plan and approval checkpoint.")
