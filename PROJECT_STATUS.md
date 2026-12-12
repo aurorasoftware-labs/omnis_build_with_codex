@@ -3,6 +3,7 @@
 - Added a before/after verification dashboard, history filters and approval queue, investigation recovery and duplication, source-to-diff navigation, and an owner-only compact HTML proof summary.
 - Moved the SQLite publication approval extension into the API adapter. The recomputed trusted snapshot remains `omnis-docker-708f42599edf18e730c9`, matching the existing Render configuration.
 - The existing Render service is linked to GitHub `main`. It uses Firebase Auth and Firestore in `omnis-asl`. See the latest entry in TESTING.md for release verification.
+- GitHub implementation commit `c6cbcb1d1b3b628eb367f4915d9f839fd7524d6c` was deployed to the existing Render service as `dep-dcehrumgekts73buep40` and reached live. The public website opened a guest investigation in Cloud Firestore and showed the new verification and summary controls.
 
 # Local code audit — December 12, 2026
 

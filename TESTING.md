@@ -5,6 +5,8 @@
 - `npm test` returned 3 passed.
 - `.\.venv\Scripts\python.exe .omnis\audit_workbench_release.py` passed the local Chromium smoke with an isolated SQLite database. It exercised the approval and proof filters, before/after screen, compact export, and creation of an independent duplicate run. It made no model or runner calls.
 - `.\.venv\Scripts\python.exe -c "from backend.daytona_snapshot import snapshot_name; print(snapshot_name())"` returned `omnis-docker-708f42599edf18e730c9` after isolating SQLite approval storage from the trusted runner manifest.
+- GitHub `main` resolved to implementation commit `c6cbcb1d1b3b628eb367f4915d9f839fd7524d6c` after publication. Render reported deployment `dep-dcehrumgekts73buep40` live on that exact commit.
+- Public browser smoke at `https://auroraomnis.pages.dev/` created and read a guest sample via Cloud Firestore. It opened the before/after comparison and the compact summary controls. Production download completion was not captured because the browser session closed. The compact endpoint passed local API and browser checks. No cloud model requests or runner executions were made.
 
 # Local audit — December 12, 2026
 
