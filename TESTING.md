@@ -296,3 +296,9 @@ Saved only the non-secret snapshot name into ignored local setup configuration; 
 ## Render connection status — December 9
 
 Prepared non-secret production runner fields in render.yaml and ignored .omnis/render-runner-settings.txt, matching the actual captured snapshot. Local app configuration validation passed without cloud execution. Render plugin was installed but did not expose service-control tools to this chat. The official verified Windows CLI authorization attempt returned slow_down; no authenticated environment mutation or Render deployment has occurred in this connection attempt. The owner's actual-repository selection is also pending. Existing keys must be preserved and only the runner-specific fields changed through an authenticated supported path.
+# Public submission demo checks — December 12, 2026
+
+- `.\.venv\Scripts\python.exe -m pytest` returned 103 passed, 3 optional Firebase emulator skips and one existing deprecation warning. The public demo tests covered expiry, a persisted shared SQLite limit, separate guest sessions, fixed input, dedicated model routing and the plan approval checkpoint. They used a model double and did not execute the runner.
+- `npm test` returned 3 passed and `npm run build` passed. The build retained its existing bundling warnings.
+- The local Chromium smoke opened the recorded walkthrough without authentication, checked the verified status and patch, and opened the source-only guest workspace. The recorded walkthrough was extracted from the offline-verified December 9 bundle.
+- The trusted Daytona input hash still resolves to `omnis-docker-708f42599edf18e730c9`. No live provider calls, deployments or cloud quota mutations were made for this update.

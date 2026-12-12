@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>OMNIS · Recorded Python repair</title>
+<style>
+:root{color-scheme:light dark;--surface:#fff;--page:#f1f6f6;--text:#18273b;--muted:#4f6574;--line:#d5e1e4;--accent:#126d61}
+@media(prefers-color-scheme:dark){:root{--surface:#132523;--page:#0d191b;--text:#e6edf5;--muted:#b3c3d1;--line:#33514f;--accent:#8ae4c9}}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:16px/1.55 system-ui,sans-serif}
+main{max-width:57rem;margin:auto;padding:clamp(1rem,4vw,3rem)}a{color:var(--accent)}h1,h2,p{margin:.45rem 0 .8rem}
+h1{font-size:clamp(2rem,5vw,3.25rem);line-height:1.12}h2{font-size:1.25rem}
+header,section{background:var(--surface);border:1px solid var(--line);padding:clamp(1rem,3vw,1.6rem);border-radius:12px;margin:1rem 0}
+.meta{color:var(--muted)}strong{color:var(--accent)}pre{overflow:auto;padding:1rem;border:1px solid var(--line);border-radius:8px}
+.table{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:.65rem;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+code{overflow-wrap:anywhere}
+</style>
+</head>
+<body><main>
+<a href="/">Return to OMNIS</a>
+<header>
+<p class="meta">OMNIS / Aurora Software Labs · Recorded December 9, 2026</p>
+<h1>Recorded Python repair</h1>
+<p><strong>VERIFIED</strong> · Percent discount applied as a fixed amount</p>
+<p>OMNIS changed the pricing calculation and preserved the original eight tests. A separate review approved the repair after isolated verification.</p>
+</header>
+<section><h2>Before and after</h2>
+<div class="table"><table>
+<thead><tr><th scope="col">Stage</th><th scope="col">Tests</th><th scope="col">Passed</th><th scope="col">Failed</th><th scope="col">Errors</th><th scope="col">Skipped</th><th scope="col">Exit code</th></tr></thead>
+<tbody><tr><th scope="row">Baseline</th><td>8</td><td>4</td><td>4</td><td>0</td><td>0</td><td>1</td></tr><tr><th scope="row">After repair</th><td>8</td><td>8</td><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody></table></div>
+</section>
+<section><h2>Recorded patch</h2><pre>--- a/pricing.py
++++ b/pricing.py
+@@ -1,9 +1,8 @@
+ &quot;&quot;&quot;Small invoice calculator used for an intentionally faulty repair demo.&quot;&quot;&quot;
+-
+ 
+ def invoice_total(line_items: list[tuple[float, int]], discount_percent: float = 0) -&gt; float:
+     &quot;&quot;&quot;Return the invoice total after a percentage discount, rounded to cents.&quot;&quot;&quot;
+     if not 0 &lt;= discount_percent &lt;= 100:
+         raise ValueError(&quot;Discount must be between 0 and 100&quot;)
+     subtotal = sum(price * quantity for price, quantity in line_items)
+-    return round(subtotal - discount_percent, 2)
++    return round(subtotal * (1 - discount_percent / 100), 2)
+</pre></section>
+<section><h2>Independent review and scope</h2>
+<p>Decision <strong>Approved</strong>. Test evidence judged adequate.</p>
+<p>This walkthrough summarizes the recorded run. The full bundle was checked offline and its status recomputed as VERIFIED. Verification applies to the captured source, preserved tests, scoped checks, and review.</p>
+<p>Run <code>5a232125-e64c-4b2c-9533-f8ed9500a6ea</code></p>
+<p>Source revision <a href="https://github.com/aurorasoftware-labs/test/commit/889a2e3598713f044d9b51e3c6931d604f14b489"><code>889a2e3598713f044d9b51e3c6931d604f14b489</code></a></p>
+</section>
+</main></body></html>

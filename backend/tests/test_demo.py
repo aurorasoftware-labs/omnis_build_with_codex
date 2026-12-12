@@ -5,6 +5,8 @@ import hashlib
 import hmac
 import json
 import time
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
@@ -12,8 +14,9 @@ import pytest
 
 from backend.auth import Identity
 from backend.main import create_app
+from backend.router import RouterProvider
 from backend.worker import Worker
-from backend.tests.test_workflow import REQUEST, settings
+from backend.tests.test_workflow import REQUEST, TestProvider, settings
 
 
 def test_demo_has_private_real_sample_and_no_model_calls(settings):
@@ -91,3 +94,57 @@ def test_demo_disabled_or_missing_signing_key(settings, enabled, key):
     with TestClient(create_app(settings, start_worker=False)) as client:
         assert not client.get("/api/auth/config").json()["demo_enabled"]
         assert client.post("/api/auth/demo").status_code == 503
+
+
+def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkeypatch):
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_GROQ_KEY", "unit-test-demo-key")
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_TOTAL_RUNS", "1")
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", "2099-01-01T00:00:00+00:00")
+    runner = SimpleNamespace(availability=AsyncMock(return_value={"available": True}))
+    monkeypatch.setattr("backend.main.configured_runner", lambda _: runner)
+    model_calls = []
+
+    async def generate(provider, stage, context, schema):
+        name, _, _, key = provider.selection(stage)
+        assert name == "groq" and key == "unit-test-demo-key"
+        assert provider.settings.model_attempts == 1
+        model_calls.append(stage)
+        return await TestProvider().generate(stage, context, schema)
+
+    monkeypatch.setattr(RouterProvider, "generate", generate)
+    app = create_app(settings, start_worker=False)
+    with TestClient(app) as explorer, TestClient(app) as visitor:
+        assert explorer.get("/api/auth/config").json()["demo_live_models"]
+        assert explorer.post("/api/auth/demo").status_code == 200
+        read_only = explorer.get("/api/runs").json()[0]
+        asyncio.run(Worker(app.state.store, settings).process(read_only["id"]))
+        assert model_calls == []
+        visitor.post("/api/auth/demo?live=true").raise_for_status()
+        live = visitor.get("/api/runs").json()[0]
+        assert live["source"] == "fixture"
+        assert visitor.get("/api/auth/me").json()["uid"].startswith("demo-live-")
+        assert visitor.post("/api/auth/demo?live=true").status_code == 409
+        assert visitor.post("/api/runs", json=REQUEST).status_code == 403
+        assert explorer.get(f"/api/runs/{live['id']}").status_code == 404
+        asyncio.run(Worker(app.state.store, settings).process(live["id"]))
+        assert model_calls == ["issue", "diagnosis", "plan"]
+        run = visitor.get(f"/api/runs/{live['id']}").json()
+        assert run["state"] == "AWAITING_APPROVAL"
+        assert "tests" not in run["artifacts"]
+        approval = visitor.post(f"/api/runs/{live['id']}/approve",
+                                json={"plan_hash": run["artifacts"]["plan"]["sha256"]})
+        assert approval.json()["state"] == "SANDBOX_INITIALIZATION"
+
+    with TestClient(create_app(settings, start_worker=False)) as another:
+        assert another.post("/api/auth/demo?live=true").status_code == 409
+        assert another.post("/api/auth/demo").status_code == 200
+
+
+def test_live_demo_fails_closed_without_an_active_window(settings, monkeypatch):
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_GROQ_KEY", "unit-test-demo-key")
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_TOTAL_RUNS", "1")
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", "2000-01-01T00:00:00+00:00")
+    with TestClient(create_app(settings, start_worker=False)) as client:
+        assert not client.get("/api/auth/config").json()["demo_live_models"]
+        assert client.post("/api/auth/demo?live=true").status_code == 409
+        assert client.post("/api/auth/demo").status_code == 200

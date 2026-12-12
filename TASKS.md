@@ -74,3 +74,5 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Verify real password identity through the Cloudflare public domain, invalid-token rejection, and browser guest entry/sign-out.
 
 - [x] Check two actual cloud users through the running API for source persistence, preferences, export integrity and cross-owner denial.
+- [x] Implement the public recorded repair and bounded live guest path.
+- [ ] Publish the submission demo and verify the live path with an approved demo credential and budget.

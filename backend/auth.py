@@ -70,10 +70,11 @@ class Identity:
     def demo_available(self):
         return self.settings.demo_enabled and self.demo_key() is not None
 
-    def demo_session(self):
+    def demo_session(self, *, live=False):
         if not self.demo_available:
             raise HTTPException(503, "Demo access is not configured on this server")
-        principal = Principal("demo-" + uuid4().hex, "", "Demo visitor", True)
+        prefix = "demo-live-" if live else "demo-"
+        principal = Principal(prefix + uuid4().hex, "", "Demo visitor", True)
         lifetime = max(5, min(self.settings.demo_session_minutes, 120)) * 60
         payload = base64.urlsafe_b64encode(json.dumps({"uid": principal.uid, "exp": int(time.time()) + lifetime}, separators=(",", ":")).encode()).decode().rstrip("=")
         signature = hmac.new(self.demo_key(), payload.encode(), hashlib.sha256).hexdigest()
@@ -89,7 +90,7 @@ class Identity:
             if not hmac.compare_digest(signature, expected):
                 return None
             data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-            if not re.fullmatch(r"demo-[a-f0-9]{32}", data["uid"]) or not isinstance(data["exp"], int) or not time.time() < data["exp"] <= time.time() + 7201:
+            if not re.fullmatch(r"demo-(?:live-)?[a-f0-9]{32}", data["uid"]) or not isinstance(data["exp"], int) or not time.time() < data["exp"] <= time.time() + 7201:
                 return None
             return Principal(data["uid"], "", "Demo visitor", True)
         except (ValueError, KeyError, TypeError, UnicodeError):
@@ -167,7 +168,7 @@ class Identity:
                     if decoded.get("iss") != "https://securetoken.google.com/" + self.settings.firebase_project_id:
                         raise ValueError("Invalid Firebase issuer")
                     uid = decoded.get("sub")
-                    if not isinstance(uid, str) or not 1 <= len(uid) <= 128 or not isinstance(decoded.get("auth_time"), (int, float)) or decoded["auth_time"] > time.time() + 30:
+                    if not isinstance(uid, str) or not 1 <= len(uid) <= 128 or uid.startswith("demo-") or not isinstance(decoded.get("auth_time"), (int, float)) or decoded["auth_time"] > time.time() + 30:
                         raise ValueError("Invalid Firebase identity claims")
                     return Principal(uid, decoded.get("email", ""), decoded.get("name", "OMNIS developer"))
                 import firebase_admin
@@ -176,6 +177,8 @@ class Identity:
                     from backend.firebase_support import initialize_firebase
                     self.firebase_app = initialize_firebase(self.settings)
                 decoded = auth.verify_id_token(token, app=self.firebase_app, check_revoked=self.settings.firebase_check_revoked)
+                if decoded["uid"].startswith("demo-"):
+                    raise ValueError("Reserved guest identity")
                 return Principal(decoded["uid"], decoded.get("email", ""), decoded.get("name", "OMNIS developer"))
             except HTTPException:
                 raise

@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field, SecretStr, field_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.concurrency import run_in_threadpool
 from starlette.staticfiles import StaticFiles
 
 from backend.auth import AccountInput, Identity, LoginInput, Principal
@@ -24,6 +25,7 @@ from backend.model_settings import ModelChoice, model_catalog, effective_setting
 from backend.readiness import require_safe_production
 from backend.proof import html_report
 from backend.proof_summary import proof_summary_html
+from backend.public_demo import LIVE_PREFIX, PublicDemo, is_sample, sample_request
 from backend.run_history import proof_statuses
 from backend.sandbox import configured_runner
 from backend.storage import Conflict
@@ -82,6 +84,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         store = SqliteApprovalStore(settings.database_path)
     identity, runner = Identity(settings, store), configured_runner(settings)
     github = GitHub(store, settings)
+    public_demo = PublicDemo()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -159,17 +162,19 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.get("/api/auth/config")
     def auth_config():
         return {"mode": settings.auth_mode, "registration_enabled": settings.auth_mode in {"password", "firebase"}, "firebase_project": settings.firebase_project_id or None,
-                "demo_enabled": identity.demo_available, "demo_live_models": settings.demo_allow_models}
+                "demo_enabled": identity.demo_available, "demo_live_models": identity.demo_available and public_demo.enabled}
 
     @app.post("/api/auth/demo")
-    def demo_login():
-        principal, cookie, lifetime = identity.demo_session()
-        sample = RunInput(source="fixture", repository="aurora-labs/checkout-fixture", branch="bundled",
-                          title="Demo: percentage coupon applies the wrong discount",
-                          description="A basket priced 120.00 and 80.00 totals 190.00 after a 10% coupon. An empty basket becomes negative when a coupon is applied.",
-                          expected="A 200.00 basket with 10% off totals 180.00; an empty basket remains 0.00.",
-                          reproduction_steps="Inspect checkout.py and the preserved test_checkout.py cases. Approve a plan before any isolated execution.")
-        store.create(sample.model_dump(), principal.uid)
+    async def demo_login(request: Request, live: bool = False):
+        principal, cookie, lifetime = identity.demo_session(live=live)
+        if live:
+            current = identity.demo_identity(request.cookies.get("omnis_demo", ""))
+            if current and current.uid.startswith(LIVE_PREFIX):
+                raise Conflict("This guest session already has a live demo.")
+            if not public_demo.enabled or not (await runner.availability())["available"]:
+                raise Conflict("The live demo is unavailable. The recorded repair and source explorer are available.")
+            await run_in_threadpool(public_demo.reserve, store)
+        await run_in_threadpool(store.create, sample_request(), principal.uid)
         response = JSONResponse(asdict(principal))
         response.set_cookie("omnis_demo", cookie, max_age=lifetime, httponly=True,
                             samesite="strict", secure=settings.secure_cookies, path="/")
@@ -217,12 +222,13 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.get("/api/capabilities")
     async def capabilities(principal: Principal = Depends(authenticated)):
         choice = store.preferences(principal.uid).get("model_routing") or {}
-        selected = effective_settings(account_settings(store, settings, principal.uid), choice)
+        demo_live = principal.is_demo and principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled
+        selected = effective_settings(public_demo.model_settings(store, settings, principal.uid, fixed_fixture=demo_live), choice)
         return {"mode": settings.auth_mode, "persistence": "Cloud Firestore" if settings.storage_backend == "firestore" else "SQLite (local development)",
                 "account_model_keys_required": True,
                 "repository_indexing": True, "github_ingestion": not principal.is_demo,
-                "model_configured": selected.model_ready and (not principal.is_demo or settings.demo_allow_models),
-                "demo": principal.is_demo, "demo_live_models": False,
+                "model_configured": selected.model_ready,
+                "demo": principal.is_demo, "demo_live_models": demo_live,
                 "model_name": {"gemini": selected.gemini_model, "groq": selected.groq_model, "openrouter": selected.openrouter_model, "compatible": selected.model_name}.get(selected.provider),
                 "provider": selected.provider, "sandbox_execution": settings.runner_enabled or bool(settings.remote_runner_url),
                 "runner": await runner.availability(), "independent_review": True, "repair_pipeline": True,
@@ -244,6 +250,8 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs", status_code=201)
     def create_run(body: InvestigationInput, principal: Principal = Depends(authenticated)):
         if principal.is_demo:
+            if principal.uid.startswith(LIVE_PREFIX):
+                raise HTTPException(403, "Live guest sessions have one fixed checkout investigation.")
             if body.source != "fixture":
                 raise HTTPException(403, "Demo access supports the bundled sample only. Sign in to connect repositories.")
             if len(store.list(principal.uid)) >= 3:
@@ -280,11 +288,11 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs/{run_id}/resume")
     async def resume(run_id: str, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
+        if principal.is_demo and not (principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled and is_sample(run)):
+            raise Conflict("This guest investigation can only explore recorded source.")
         if run["state"] == State.AWAITING_CONFIGURATION:
-            if principal.is_demo and not settings.demo_allow_models:
-                raise Conflict("Live AI is disabled for guest demos. Sign in to use configured providers.")
             choice = run["artifacts"].get("model_routing", {}).get("data") or store.preferences(principal.uid).get("model_routing") or {}
-            if not effective_settings(account_settings(store, settings, principal.uid), choice).model_ready:
+            if not effective_settings(public_demo.model_settings(store, settings, principal.uid, fixed_fixture=is_sample(run)), choice).model_ready:
                 raise Conflict("Add your own provider key in My AI keys and select that provider in Configuration.")
             store.transition(run_id, State.AWAITING_CONFIGURATION, State.ISSUE_ANALYSIS, "Model configuration available; investigation queued.")
         elif run["state"] == State.AWAITING_SANDBOX:
@@ -299,6 +307,8 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs/{run_id}/approve")
     async def approve(run_id: str, body: PlanApprovalInput, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
+        if principal.is_demo and not (principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled and is_sample(run)):
+            raise Conflict("Only the available fixed live demo can execute a guest repair.")
         if run["state"] != State.AWAITING_APPROVAL or run["artifacts"].get("plan", {}).get("sha256") != body.plan_hash:
             raise Conflict("Approval must match the current plan and approval checkpoint.")
         policy = None

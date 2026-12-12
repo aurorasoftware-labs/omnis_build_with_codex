@@ -42,6 +42,7 @@ export default function App() {
 
 function Workbench() {
   const auth = useAuth();
+  const liveGuest = auth.user.is_demo && auth.user.uid.startsWith('demo-live-');
   const { setMode } = useTheme();
   const [profile, setProfile] = useState<Profile | null>(null);
   const refreshing = useRef(false);
@@ -210,7 +211,7 @@ function Workbench() {
         <button className={view === 'profile' ? 'nav-item active' : 'nav-item'} onClick={() => setView('profile')}><UserRound size={17} />My profile</button>
         <button className={view === 'keys' ? 'nav-item active' : 'nav-item'} onClick={() => setView('keys')}><KeyRound size={17} />My AI keys</button>
       </nav>
-      <div className="recent-label"><span className="nav-label">RECENT INVESTIGATIONS</span><button className="icon-button" title="New investigation" onClick={() => openNew()}><Plus size={15} /></button></div>
+      <div className="recent-label"><span className="nav-label">RECENT INVESTIGATIONS</span><button className="icon-button" title="New investigation" disabled={liveGuest} onClick={() => openNew()}><Plus size={15} /></button></div>
       <div className="recent-runs">{runs.slice(0, 6).map(r => <button key={r.id} className={`recent-run ${selectedId === r.id ? 'selected' : ''}`} onClick={() => select(r.id)}><span className={`tiny-dot ${r.state === 'FAILED' ? 'red' : ENDED.has(r.state) ? 'gray' : 'amber'}`} /><span>{r.title}</span></button>)}
         {!runs.length && <p className="sidebar-empty">Your investigations will appear here.</p>}</div>
       <div className="sidebar-footer"><div className="sidebar-assurance"><ShieldCheck size={15} /><span>Source · Tests · Proof</span></div>
@@ -225,14 +226,14 @@ function Workbench() {
       </header>
 
       <main>
-        {auth.user.is_demo && <div className="demo-banner" role="status"><div><span className="eyebrow">DEMO WORKSPACE</span><strong>Your own sample investigation</strong><p>Explore real source, architecture and exports. This guest session is isolated from account data, lasts up to two hours, and allows three investigations. {caps?.demo_live_models ? 'Live AI is enabled; execution still requires approval and a ready runner.' : 'Live AI is disabled for guests; no simulated repairs or test results are shown.'}</p></div><button className="button ghost" onClick={() => void signOut()}>Exit demo & sign in</button></div>}
+        {auth.user.is_demo && <div className="demo-banner" role="status"><div><span className="eyebrow">DEMO WORKSPACE</span><strong>Your own sample investigation</strong><p>Explore real source, architecture and exports. This guest session is isolated from account data and lasts up to two hours. {liveGuest ? 'This session has one fixed checkout investigation. Tests require plan approval and an available runner.' : 'Explore up to three sample investigations. Use Run live demo on the landing page if live runs are available.'}</p></div><button className="button ghost" onClick={() => void signOut()}>Exit demo & sign in</button></div>}
         {notice && <div className="run-outcome-notice" role="status"><span>{notice}</span><button className="icon-button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={15} /></button></div>}
         {(error || connectionError || (run && detailError)) && <div className="error-banner" role="alert"><AlertCircle size={17} /><span>{error || connectionError || detailError}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => { setError(''); setConnectionError(''); if (run) setDetailError(''); }}><X size={16} /></button></div>}
         {view === 'profile' ? <><div className="page-heading"><div><span className="eyebrow">YOUR ACCOUNT</span><h1>My profile.</h1><p>Update your name, organisation and role.</p></div></div><div className="profile-page"><ProfileEditor /></div></> : view === 'keys' ? <><div className="page-heading"><div><span className="eyebrow">YOUR PROVIDERS</span><h1>My AI keys.</h1><p>Private credentials for your investigations.</p></div></div><div className="profile-page"><ModelKeys /></div></> : view === 'settings' ? <Configuration caps={caps} /> : view === 'help' ? <HelpPage /> : view === 'activity' ? <>
           <div className="page-heading"><div><span className="eyebrow">AUDIT TRAIL</span><h1>Activity log</h1><p>Recorded events from your selected investigation.</p></div></div>
           <div className="panel activity-panel">{run ? <EventLog run={run} /> : <Empty title="Select an investigation" text="Open a run from the sidebar to inspect its recorded event history." />}</div>
         </> : <>
-          <div className="page-heading"><div><span className="eyebrow">AURORA SOFTWARE LABS / OMNIS</span><h1>Engineering workspace<span className="heading-dot">.</span></h1><p>Understand the issue. Inspect the evidence. Control the repair.</p></div><button className="button primary" disabled={!connected} onClick={() => openNew()}><Plus size={17} />New investigation</button></div>
+          <div className="page-heading"><div><span className="eyebrow">AURORA SOFTWARE LABS / OMNIS</span><h1>Engineering workspace<span className="heading-dot">.</span></h1><p>Understand the issue. Inspect the evidence. Control the repair.</p></div><button className="button primary" disabled={!connected || liveGuest} onClick={() => openNew()}><Plus size={17} />New investigation</button></div>
 
           <div className="stats-grid">
             <Stat icon={<FolderGit2 size={19} />} label="Investigations" value={runs.length} detail={caps?.persistence || 'Your private workspace'} />
@@ -242,7 +243,7 @@ function Workbench() {
           </div>
 
           {!selectedId ? <>
-            <section className="welcome panel"><div className="welcome-copy"><span className="pill"><span className="tiny-dot green" /> EVIDENCE-DRIVEN ENGINEERING</span><h2>A clearer path<br />from issue to proof.</h2><p>Start with a repository and a reproducible problem. Follow the investigation, review its source references, and stay in control of every change.</p><div className="welcome-actions"><button className="button primary" disabled={!connected} onClick={() => openNew()}><Plus size={16} />Start an investigation</button><button className="button ghost" onClick={() => setView('settings')}><BookOpen size={16} />Review setup</button></div><span className="welcome-footnote"><LockKeyhole size={13} /> Your workspace · Approval before execution</span></div>
+            <section className="welcome panel"><div className="welcome-copy"><span className="pill"><span className="tiny-dot green" /> EVIDENCE-DRIVEN ENGINEERING</span><h2>A clearer path<br />from issue to proof.</h2><p>Start with a repository and a reproducible problem. Follow the investigation, review its source references, and stay in control of every change.</p><div className="welcome-actions"><button className="button primary" disabled={!connected || liveGuest} onClick={() => openNew()}><Plus size={16} />Start an investigation</button><button className="button ghost" onClick={() => setView('settings')}><BookOpen size={16} />Review setup</button></div><span className="welcome-footnote"><LockKeyhole size={13} /> Your workspace · Approval before execution</span></div>
               <div className="welcome-diagram" aria-label="Repository, investigation, and evidence workflow"><div className="diagram-header"><span className="tiny-dot green" /> TRACEABLE BY DESIGN<span>OMNIS / 01</span></div><div className="diagram-orbit"><div className="orbit-ring" /><div className="orbit-ring inner" /><div className="diagram-center"><Logo small /></div><div className="orbit-label first"><FolderGit2 size={17} />Repository</div><div className="orbit-label second"><Search size={17} />Investigation</div><div className="orbit-label third"><FileJson size={17} />Evidence</div></div><div className="diagram-footer"><span>Source references</span><span>Recorded decisions</span><span>Honest outcomes</span></div></div>
             </section>
             <Workflow run={null} />
@@ -250,7 +251,7 @@ function Workbench() {
           </> : !run ? <div className="panel loading">{detailError ? <><span role="alert">{detailError}</span><button className="button ghost" onClick={() => void refreshDetail(selectedId)}><RefreshCw size={15} />Retry</button></> : <><LoaderCircle className="spin" />Loading investigation.</>}</div> : <>
             <section className="run-heading panel"><div className="run-icon"><Code2 size={21} /></div><div className="run-name"><div><span className="eyebrow">INVESTIGATION / {run.id.slice(0, 8)}</span><span className="badge">{run.source === 'fixture' ? 'BUNDLED FIXTURE' : 'GITHUB SOURCE'}</span></div><h2>{run.title}</h2><span className="inline subtle"><Github size={13} />{run.repository}<span>·</span><GitBranch size={13} />{run.branch}</span></div><div className="run-actions"><span className={`status-tag ${run.state === 'FAILED' ? 'failed' : ''}`}><span className="tiny-dot" />{friendly(run.state)}</span>{!ENDED.has(run.state) && run.state !== 'RELEASE_PREPARATION' && <button className="button compact ghost" disabled={busy} onClick={() => void action('cancel')}><X size={14} />Cancel</button>}</div></section>
 
-            <RunRecovery run={run} caps={caps} guest={Boolean(auth.user.is_demo)} busy={busy} connected={connected}
+            <RunRecovery run={run} caps={caps} guest={Boolean(auth.user.is_demo)} busy={busy} connected={connected && !liveGuest}
               configure={() => setView('settings')} resume={() => void action('resume')} duplicate={() => openNew(run)} open={setTab} />
             <Workflow run={run} />
 

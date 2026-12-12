@@ -10,6 +10,8 @@ The previous “no automatic merge” statement below is superseded by explicit 
 
 # OMNIS architecture
 
+The public recording is a static allowlisted excerpt of the verified December 9 proof. Live demo admission issues a signed, reserved guest identity after a persistent Firestore or SQLite quota reservation. That identity can run only the exact checkout fixture through the existing approval and isolation workflow. Dedicated demo model routing is confined to that fixture during the configured expiry window.
+
 The verification dashboard, recovery panel and source-to-diff navigation use existing artifacts. History reads recorded proof status on demand through a SQLite projection or a Firestore batch. The owner-only compact HTML export recomputes evidence status and includes captured source and raw logs only when selected. The API-only SQLite publication extension leaves the trusted runner inputs at the deployed manifest.
 
 Current deployment evidence: Cloudflare Pages proxies the free Render service. The December 10 release was confirmed on main at 95164d0. Firebase password identity through that origin passed. Actual run 5a232125 used Groq with fresh review and two disposable Daytona hosts: baseline four failures/eight tests, repaired eight passes, both deletions confirmed, proof VERIFIED and offline integrity valid. Trusted Docker startup is explicitly guarded before source upload because a restored host may lack a ready daemon. Earlier unprovisioned/not-published statements below are historical. Auto-deploy and Blueprint auto-sync are off for controlled releases; no always-on guarantee is established by the free service. Gemini 3.8 is configured but live output failed; use the verified Groq route by default.

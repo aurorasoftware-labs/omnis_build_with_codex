@@ -1,5 +1,7 @@
 # Workbench update — December 12, 2026
 
+- Local submission demo implementation adds a static recorded repair, the existing read-only guest workspace, and a separately enabled fixed-fixture live path with a persisted cap and expiry. This demo update has not been published or enabled in production.
+
 - Added a before/after verification dashboard, history filters and approval queue, investigation recovery and duplication, source-to-diff navigation, and an owner-only compact HTML proof summary.
 - Moved the SQLite publication approval extension into the API adapter. The recomputed trusted snapshot remains `omnis-docker-708f42599edf18e730c9`, matching the existing Render configuration.
 - The existing Render service is linked to GitHub `main`. It uses Firebase Auth and Firestore in `omnis-asl`. See the latest entry in TESTING.md for release verification.

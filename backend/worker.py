@@ -13,7 +13,7 @@ from backend.security import inspect_changes
 from backend.repository import fixture_index, github_index, safe_path
 from backend.storage import Conflict, Store
 from backend.model_settings import effective_settings, resolved_choice
-from backend.account_keys import account_settings
+from backend.public_demo import LIVE_PREFIX, PublicDemo, is_sample
 
 logger = logging.getLogger(__name__)
 
@@ -34,11 +34,12 @@ def validate_plan(plan: Plan, index: dict):
 
 
 class Worker:
-    def __init__(self, store: Store, settings: Settings, provider: ModelProvider | None = None, runner=None):
+    def __init__(self, store: Store, settings: Settings, provider: ModelProvider | None = None, runner=None, public_demo=None):
         self.store, self.settings = store, settings
         self.provider = provider or RouterProvider(settings)
         self.custom_provider = provider is not None
         self.runner = runner or configured_runner(settings)
+        self.public_demo = public_demo or PublicDemo()
 
     def context(self, run: dict, index: dict) -> dict:
         import re
@@ -66,7 +67,9 @@ class Worker:
         try:
             if not self.custom_provider:
                 run = self.store.get(run_id)
-                selected = effective_settings(account_settings(self.store, self.settings, run['owner_uid']), run['artifacts'].get('model_routing', {}).get('data') or {})
+                selected = effective_settings(self.public_demo.model_settings(
+                    self.store, self.settings, run["owner_uid"], fixed_fixture=is_sample(run)),
+                    run["artifacts"].get("model_routing", {}).get("data") or {})
                 provider = RouterProvider(selected)
             else:
                 provider = self.provider
@@ -115,10 +118,17 @@ class Worker:
         if not run:
             return
         if not self.custom_provider:
+            if run["owner_uid"].startswith(LIVE_PREFIX) and run["state"] != State.CREATED and not (
+                self.public_demo.enabled and is_sample(run)
+            ):
+                message = "The public live demo expired or was disabled before the next stage."
+                self.store.transition(run_id, State(run["state"]), State.FAILED, message, error=message)
+                self.failure_proof(run_id)
+                return
             choice = run["artifacts"].get("model_routing", {}).get("data") or self.store.preferences(run["owner_uid"]).get("model_routing") or {}
             has_explicit_choice = bool(choice)
             try:
-                base = account_settings(self.store, self.settings, run["owner_uid"])
+                base = self.public_demo.model_settings(self.store, self.settings, run["owner_uid"], fixed_fixture=is_sample(run))
                 if "model_routing" not in run["artifacts"]:
                     choice = resolved_choice(base, choice)
                 selected = effective_settings(base, choice)
@@ -132,7 +142,7 @@ class Worker:
             # change the provider after a plan has been investigated/approved.
             if "model_routing" not in run["artifacts"] and (selected.model_ready or has_explicit_choice):
                 self.store.artifact(run_id, "model_routing", choice)
-            scoped = Worker(self.store, selected, runner=self.runner)
+            scoped = Worker(self.store, selected, runner=self.runner, public_demo=self.public_demo)
             await scoped._process(run_id)
             return
         await self._process(run_id)
@@ -147,7 +157,9 @@ class Worker:
                 self.store.transition(run_id, State.CREATED, State.REPOSITORY_ANALYSIS,
                                       "Reading source text and extracting Python symbols. Repository code is not executed.")
                 index = await self.action_stage(run_id, "repository", lambda: fixture_index() if run["source"] == "fixture" else self.index_github(run))
-                guest_paused = run["owner_uid"].startswith("demo-") and not self.settings.demo_allow_models
+                guest_paused = run["owner_uid"].startswith("demo-") and not (
+                    run["owner_uid"].startswith(LIVE_PREFIX) and self.public_demo.enabled and is_sample(run)
+                )
                 next_state = State.ISSUE_ANALYSIS if self.settings.model_ready and not guest_paused else State.AWAITING_CONFIGURATION
                 message = f"Indexed {len(index['files'])} files and {sum(len(f['symbols']) for f in index['files'])} symbols. "
                 message += ("Guest demo: source exploration is ready. Sign in for live AI investigation. No diagnosis or test results generated." if guest_paused else "Starting model investigation." if self.settings.model_ready else

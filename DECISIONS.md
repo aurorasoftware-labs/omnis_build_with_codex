@@ -147,3 +147,7 @@ Publish only the confirmed scope: main 95164d0, live Render deployment, green CI
 ## December 12 — Workbench and runner compatibility
 
 Use recorded artifacts for user-facing summaries and keep sensitive source and logs opt-in. Use an API-only SQLite adapter for publication approvals to preserve the configured trusted runner manifest and avoid new cloud runner provisioning.
+
+## December 12 — Public submission demo
+
+Allow public access without an account or invitation. The recorded walkthrough publishes a limited excerpt of the verified Python run. Live access uses one fixed guest investigation and a shared persistent quota. A reserved slot counts even if a later stage fails. Demo routing uses a dedicated backend credential, requires an expiry, and preserves plan approval.
