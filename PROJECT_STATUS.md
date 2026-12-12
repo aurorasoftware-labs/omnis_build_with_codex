@@ -1,6 +1,6 @@
 # Workbench update — December 12, 2026
 
-- Local submission demo implementation adds a static recorded repair, the existing read-only guest workspace, and a separately enabled fixed-fixture live path with a persisted cap and expiry. This demo update has not been published or enabled in production.
+- The public submission demo is deployed from GitHub commit `d64db5f3bd07544e9c092975e53690a38fb0d72f`. Render deploy `dep-dcei3q8n74is738gaksg` reached live. The recorded repair and a fresh source-only Firestore guest session passed a public browser check. Dedicated-key live execution is disabled in production.
 
 - Added a before/after verification dashboard, history filters and approval queue, investigation recovery and duplication, source-to-diff navigation, and an owner-only compact HTML proof summary.
 - Moved the SQLite publication approval extension into the API adapter. The recomputed trusted snapshot remains `omnis-docker-708f42599edf18e730c9`, matching the existing Render configuration.
