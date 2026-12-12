@@ -25,7 +25,7 @@ from backend.model_settings import ModelChoice, model_catalog, effective_setting
 from backend.readiness import require_safe_production
 from backend.proof import html_report
 from backend.proof_summary import proof_summary_html
-from backend.public_demo import LIVE_PREFIX, PublicDemo, is_sample, sample_request
+from backend.public_demo import LIVE_PREFIX, DemoLimitReached, PublicDemo, is_sample, sample_request
 from backend.run_history import proof_statuses
 from backend.sandbox import configured_runner
 from backend.storage import Conflict
@@ -139,97 +139,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         return response
 
     def authenticated(request: Request):
-        return identity.authenticate(request)
-
-    def find(run_id: str, principal: Principal | None = None):
-        run = store.get(run_id)
-        if run is None or (principal is not None and run["owner_uid"] != principal.uid):
-            raise HTTPException(404, "Investigation not found")
-        return run
-
-    @app.exception_handler(Conflict)
-    async def conflict_handler(request, exc):
-        return JSONResponse({"detail": str(exc)}, status_code=409)
-
-    @app.exception_handler(ValueError)
-    async def validation_handler(request, exc):
-        return JSONResponse({"detail": str(exc)}, status_code=400)
-
-    @app.get("/api/health")
-    def health():
-        return {"status": "ok", "service": "omnis", "version": "0.2.0"}
-
-    @app.get("/api/auth/config")
-    def auth_config():
-        return {"mode": settings.auth_mode, "registration_enabled": settings.auth_mode in {"password", "firebase"}, "firebase_project": settings.firebase_project_id or None,
-                "demo_enabled": identity.demo_available, "demo_live_models": identity.demo_available and public_demo.enabled}
-
-    @app.post("/api/auth/demo")
-    async def demo_login(request: Request, live: bool = False):
-        principal, cookie, lifetime = identity.demo_session(live=live)
-        if live:
-            current = identity.demo_identity(request.cookies.get("omnis_demo", ""))
-            if current and current.uid.startswith(LIVE_PREFIX):
-                raise Conflict("This guest session already has a live demo.")
-            if not public_demo.enabled or not (await runner.availability())["available"]:
-                raise Conflict("The live demo is unavailable. The recorded repair and source explorer are available.")
-            await run_in_threadpool(public_demo.reserve, store)
-        await run_in_threadpool(store.create, sample_request(), principal.uid)
-        response = JSONResponse(asdict(principal))
-        response.set_cookie("omnis_demo", cookie, max_age=lifetime, httponly=True,
-                            samesite="strict", secure=settings.secure_cookies, path="/")
-        response.delete_cookie("omnis_session", path="/")
-        return response
-
-    def account_mode():
-        if settings.auth_mode != "password":
-            raise HTTPException(409, "Local accounts are disabled in this authentication mode")
-
-    def signed_in(principal):
-        response = JSONResponse(asdict(principal))
-        response.set_cookie("omnis_session", identity.session(principal), max_age=settings.session_hours * 3600,
-                            httponly=True, samesite="strict", secure=settings.secure_cookies, path="/")
-        return response
-
-    @app.post("/api/auth/register", status_code=201)
-    def register(body: AccountInput):
-        account_mode()
-        return signed_in(identity.register(body))
-
-    @app.post("/api/auth/login")
-    def login(body: LoginInput):
-        account_mode()
-        return signed_in(identity.login(body))
-
-    @app.post("/api/auth/logout")
-    def logout(request: Request):
-        identity.logout(request.cookies.get("omnis_session", ""))
-        response = JSONResponse({"signed_out": True})
-        response.delete_cookie("omnis_session", path="/")
-        response.delete_cookie("omnis_demo", path="/")
-        return response
-
-    @app.post("/api/auth/logout-demo")
-    def logout_demo():
-        response = JSONResponse({"demo_signed_out": True})
-        response.delete_cookie("omnis_demo", path="/")
-        return response
-
-    @app.get("/api/auth/me")
-    def me(principal: Principal = Depends(authenticated)):
-        return asdict(principal)
-
-    @app.get("/api/capabilities")
-    async def capabilities(principal: Principal = Depends(authenticated)):
-        choice = store.preferences(principal.uid).get("model_routing") or {}
-        demo_live = principal.is_demo and principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled
-        selected = effective_settings(public_demo.model_settings(store, settings, principal.uid, fixed_fixture=demo_live), choice)
-        return {"mode": settings.auth_mode, "persistence": "Cloud Firestore" if settings.storage_backend == "firestore" else "SQLite (local development)",
-                "account_model_keys_required": True,
-                "repository_indexing": True, "github_ingestion": not principal.is_demo,
-                "model_configured": selected.model_ready,
-                "demo": principal.is_demo, "demo_live_models": demo_live,
-                "model_name": {"gemini": selected.gemini_model, "groq": selected.groq_model, "openrouter": selected.openrouter_model, "compatible": selected.model_name}.get(selected.provider),
+      …1384 tokens truncated…l_name": {"gemini": selected.gemini_model, "groq": selected.groq_model, "openrouter": selected.openrouter_model, "compatible": selected.model_name}.get(selected.provider),
                 "provider": selected.provider, "sandbox_execution": settings.runner_enabled or bool(settings.remote_runner_url),
                 "runner": await runner.availability(), "independent_review": True, "repair_pipeline": True,
                 "execution_profiles": ['Python', 'JavaScript', 'TypeScript', 'Java', 'Kotlin', 'C', 'C++', 'Rust', 'Go', 'R', 'HTML/CSS validation'] if settings.runner_image == 'omnis-runner:polyglot-v1' else ['Python/pytest'],
@@ -288,7 +198,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs/{run_id}/resume")
     async def resume(run_id: str, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
-        if principal.is_demo and not (principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled and is_sample(run)):
+        if principal.is_demo and not (principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled(settings) and is_sample(run)):
             raise Conflict("This guest investigation can only explore recorded source.")
         if run["state"] == State.AWAITING_CONFIGURATION:
             choice = run["artifacts"].get("model_routing", {}).get("data") or store.preferences(principal.uid).get("model_routing") or {}
@@ -307,7 +217,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs/{run_id}/approve")
     async def approve(run_id: str, body: PlanApprovalInput, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
-        if principal.is_demo and not (principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled and is_sample(run)):
+        if principal.is_demo and not (principal.uid.startswith(LIVE_PREFIX) and public_demo.enabled(settings) and is_sample(run)):
             raise Conflict("Only the available fixed live demo can execute a guest repair.")
         if run["state"] != State.AWAITING_APPROVAL or run["artifacts"].get("plan", {}).get("sha256") != body.plan_hash:
             raise Conflict("Approval must match the current plan and approval checkpoint.")

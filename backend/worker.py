@@ -119,7 +119,7 @@ class Worker:
             return
         if not self.custom_provider:
             if run["owner_uid"].startswith(LIVE_PREFIX) and run["state"] != State.CREATED and not (
-                self.public_demo.enabled and is_sample(run)
+                self.public_demo.enabled(self.settings) and is_sample(run)
             ):
                 message = "The public live demo expired or was disabled before the next stage."
                 self.store.transition(run_id, State(run["state"]), State.FAILED, message, error=message)
@@ -158,7 +158,7 @@ class Worker:
                                       "Reading source text and extracting Python symbols. Repository code is not executed.")
                 index = await self.action_stage(run_id, "repository", lambda: fixture_index() if run["source"] == "fixture" else self.index_github(run))
                 guest_paused = run["owner_uid"].startswith("demo-") and not (
-                    run["owner_uid"].startswith(LIVE_PREFIX) and self.public_demo.enabled and is_sample(run)
+                    run["owner_uid"].startswith(LIVE_PREFIX) and self.public_demo.enabled(self.settings) and is_sample(run)
                 )
                 next_state = State.ISSUE_ANALYSIS if self.settings.model_ready and not guest_paused else State.AWAITING_CONFIGURATION
                 message = f"Indexed {len(index['files'])} files and {sum(len(f['symbols']) for f in index['files'])} symbols. "

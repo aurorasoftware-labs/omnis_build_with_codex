@@ -1,5 +1,6 @@
 # Workbench update — December 12, 2026
 
+- The public live path can reuse the selected provider already configured in Render. The owner selected Groq, five shared live runs without an expiry, and a WhatsApp request link when the quota is exhausted. The contact is configured at runtime.
 - The public submission demo is deployed from GitHub commit `d64db5f3bd07544e9c092975e53690a38fb0d72f`. Render deploy `dep-dcei3q8n74is738gaksg` reached live. The recorded repair and a fresh source-only Firestore guest session passed a public browser check. Dedicated-key live execution is disabled in production.
 
 - Added a before/after verification dashboard, history filters and approval queue, investigation recovery and duplication, source-to-diff navigation, and an owner-only compact HTML proof summary.

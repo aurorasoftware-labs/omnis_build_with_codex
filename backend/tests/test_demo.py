@@ -14,6 +14,7 @@ import pytest
 
 from backend.auth import Identity
 from backend.main import create_app
+from backend.public_demo import LIVE_PREFIX, PublicDemo
 from backend.router import RouterProvider
 from backend.worker import Worker
 from backend.tests.test_workflow import REQUEST, TestProvider, settings
@@ -97,9 +98,10 @@ def test_demo_disabled_or_missing_signing_key(settings, enabled, key):
 
 
 def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkeypatch):
-    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_GROQ_KEY", "unit-test-demo-key")
+    settings.groq_api_key = SecretStr("unit-test-demo-key")
     monkeypatch.setenv("OMNIS_PUBLIC_DEMO_TOTAL_RUNS", "1")
-    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", "2099-01-01T00:00:00+00:00")
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_WHATSAPP", "15550101234")
+    monkeypatch.delenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", raising=False)
     runner = SimpleNamespace(availability=AsyncMock(return_value={"available": True}))
     monkeypatch.setattr("backend.main.configured_runner", lambda _: runner)
     model_calls = []
@@ -136,15 +138,33 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
         assert approval.json()["state"] == "SANDBOX_INITIALIZATION"
 
     with TestClient(create_app(settings, start_worker=False)) as another:
-        assert another.post("/api/auth/demo?live=true").status_code == 409
+        config = another.get("/api/auth/config").json()
+        assert not config["demo_live_models"] and config["demo_limit_reached"]
+        assert config["demo_reset_url"].startswith("https://wa.me/15550101234?text=")
+        exhausted = another.post("/api/auth/demo?live=true")
+        assert exhausted.status_code == 429 and exhausted.json()["demo_reset_url"] == config["demo_reset_url"]
         assert another.post("/api/auth/demo").status_code == 200
 
 
-def test_live_demo_fails_closed_without_an_active_window(settings, monkeypatch):
-    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_GROQ_KEY", "unit-test-demo-key")
+def test_live_demo_fails_closed_after_expiry(settings, monkeypatch):
+    settings.groq_api_key = SecretStr("unit-test-demo-key")
     monkeypatch.setenv("OMNIS_PUBLIC_DEMO_TOTAL_RUNS", "1")
     monkeypatch.setenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", "2000-01-01T00:00:00+00:00")
     with TestClient(create_app(settings, start_worker=False)) as client:
         assert not client.get("/api/auth/config").json()["demo_live_models"]
         assert client.post("/api/auth/demo?live=true").status_code == 409
         assert client.post("/api/auth/demo").status_code == 200
+
+
+@pytest.mark.parametrize("provider", ["groq", "gemini", "openrouter"])
+def test_live_fixture_reuses_only_the_selected_render_provider(settings, provider):
+    keys = {name + "_api_key": SecretStr(f"unit-test-{name}") for name in ("groq", "gemini", "openrouter")}
+    base = settings.model_copy(update=keys)
+    demo = PublicDemo(provider=provider, total_runs=1, expires_at=None)
+    scoped = demo.model_settings(None, base, LIVE_PREFIX + "test", fixed_fixture=True)
+    assert scoped.provider == scoped.reviewer_provider == provider
+    assert getattr(scoped, provider + "_api_key") == keys[provider + "_api_key"]
+    assert all(not getattr(scoped, name).get_secret_value() for name in keys if name != provider + "_api_key")
+    assert not demo.model_settings(None, base, "demo-read-only", fixed_fixture=True).model_ready
+    assert not demo.model_settings(None, base, LIVE_PREFIX + "test", fixed_fixture=False).model_ready
+    assert not PublicDemo(provider=provider, total_runs=0).enabled(base)

@@ -91,7 +91,7 @@ Render Free can sleep when idle. Daytona free credits are finite. No always-on r
 
 `/recorded-demo.html` shows an allowlisted excerpt of the recorded, offline-verified Python repair. It is public and requires no credentials. The landing page also offers source exploration in an isolated guest workspace.
 
-The optional public live button runs one fixed checkout investigation per guest session. Enable it by setting `OMNIS_PUBLIC_DEMO_GROQ_KEY` as a backend secret, `OMNIS_PUBLIC_DEMO_TOTAL_RUNS` to an explicit total, and `OMNIS_PUBLIC_DEMO_EXPIRES_AT` to a timezone-aware timestamp in the Render environment. The transactional quota is shared across visitors and persists through restarts. The approved plan and existing restricted runner are required for test execution. The recorded walkthrough remains available when live runs are unavailable.
+The optional public live button runs one fixed checkout investigation per guest session. Set `OMNIS_PUBLIC_DEMO_TOTAL_RUNS` to a positive total in Render to enable it. It uses the existing Render Groq credential by default. `OMNIS_PUBLIC_DEMO_PROVIDER` can instead select Gemini or a free OpenRouter model. `OMNIS_PUBLIC_DEMO_EXPIRES_AT` is optional and accepts a timezone-aware timestamp. The shared transactional quota persists through restarts. Tests require an approved plan and the restricted runner. The recorded walkthrough remains available when live runs are unavailable.
 
 The December 12 workbench update adds source search, investigation filters and recovery, before/after verification, and a compact proof summary. Automatic publication consent binds to the accepted approval. See [TESTING.md](TESTING.md) for verification results.
 

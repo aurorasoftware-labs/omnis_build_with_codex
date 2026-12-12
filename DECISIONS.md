@@ -150,4 +150,4 @@ Use recorded artifacts for user-facing summaries and keep sensitive source and l
 
 ## December 12 — Public submission demo
 
-Allow public access without an account or invitation. The recorded walkthrough publishes a limited excerpt of the verified Python run. Live access uses one fixed guest investigation and a shared persistent quota. A reserved slot counts even if a later stage fails. Demo routing uses a dedicated backend credential, requires an expiry, and preserves plan approval.
+Allow public access without an account or invitation. The recorded walkthrough publishes a limited excerpt of the verified Python run. Live access uses one fixed guest investigation and a shared persistent quota. A reserved slot counts even if a later stage fails. The owner selected five slots with no expiry, reuse of the existing Render credentials, and a WhatsApp request link after exhaustion. Plan approval still gates test execution.

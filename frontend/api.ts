@@ -53,6 +53,13 @@ export type Capabilities = {
 };
 
 let tokenProvider: (() => Promise<string | null>) | null = null;
+export class ApiError extends Error {
+  readonly payload: unknown;
+  constructor(message: string, payload: unknown) {
+    super(message);
+    this.payload = payload;
+  }
+}
 let cacheGeneration = 0;
 const runCache = new Map<string, { etag: string; data: unknown }>();
 export function clearApiCache() { cacheGeneration++; runCache.clear(); }
@@ -72,11 +79,13 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 304 && cached) return cached.data as T;
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
+    let payload: unknown;
     try {
       const body = await response.json();
+      payload = body;
       message = typeof body.detail === 'string' ? body.detail : 'Check the form fields and try again.';
     } catch { /* A disconnected proxy may return a non-JSON response. */ }
-    throw new Error(message);
+    throw new ApiError(message, payload);
   }
   const data = await response.json();
   const etag = response.headers.get('etag');

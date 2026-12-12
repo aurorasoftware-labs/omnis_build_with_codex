@@ -1,6 +1,6 @@
 # December 10 architecture additions
 
-Account model configuration is scoped before worker/provider construction and reloaded for each model stage. Owner-bound encrypted AI keys are held in private profile preferences and excluded from API/export responses. Public runs never inherit operator keys. Profile fields remain authenticated-owner data in the existing Mumbai Firestore database.
+Account model configuration is scoped before worker/provider construction and reloaded for each model stage. Owner-bound encrypted AI keys are held in private profile preferences and excluded from API/export responses. The fixed live guest checkout route alone can use the selected backend credential. Profile fields remain authenticated-owner data in the existing Mumbai Firestore database.
 
 Recursive source inspection is language-agnostic text ingestion with deterministic Python, JS/TS import and Markdown link checks. It records up to 120 eligible files/1 MB independently of the bounded 24-file repair snapshot. AI context stays at 12 files/90 KB; coverage limits are explicit. This is not a claim to examine every source file in a large repository.
 

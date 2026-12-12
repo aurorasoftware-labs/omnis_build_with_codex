@@ -2,7 +2,7 @@
 
 Submit the landing-page link. **View completed repair** opens the real recorded run summary immediately. **Explore demo workspace** opens the bundled checkout source. **Run live demo** appears while the backend demo window is configured. It can decline admission if the shared quota or runner is unavailable.
 
-The recorded walkthrough is a curated excerpt from the offline-verified bundle. It shows the public source revision, captured patch, execution counts and review decision while omitting account details and raw operational logs. Live guests use a dedicated backend credential, receive one fixed investigation and approve the plan before tests run.
+The recorded walkthrough is a curated excerpt from the offline-verified bundle. It shows the public source revision, captured patch, execution counts and review decision while omitting account details and raw operational logs. Live guests use the selected provider credential already in Render, receive one fixed investigation and approve the plan before tests run. When the cap is reached, the landing page offers a WhatsApp request link if `OMNIS_PUBLIC_DEMO_WHATSAPP` is set server-side to international digits.
 
 Do not present policy-unit-test doubles as live AI or Docker results. Use the recorded Python repair `5a232125-e64c-4b2c-9533-f8ed9500a6ea` as historical proof. It changed four failing tests out of eight to eight passing with independent review and verified export integrity.
 
