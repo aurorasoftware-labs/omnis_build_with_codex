@@ -1,6 +1,6 @@
 # Demonstration and submission
 
-Do not present policy-unit-test doubles as live AI or Docker results. No live autonomous repair is established until a real model and real isolated execution have completed the workflow.
+Do not present policy-unit-test doubles as live AI or Docker results. Use the recorded Python repair `5a232125-e64c-4b2c-9533-f8ed9500a6ea` as historical proof. It changed four failing tests out of eight to eight passing with independent review and verified export integrity.
 
 ## Preflight
 
@@ -14,12 +14,12 @@ Do not present policy-unit-test doubles as live AI or Docker results. No live au
 
 1. Sign in and choose the bundled checkout fixture or its real GitHub equivalent.
 2. Submit the percentage-discount issue with actual/expected behavior.
-3. Inspect source, architecture/symbol references, issue normalization and diagnosis.
+3. Search captured source by path or text, open the matching line, then inspect architecture, issue normalization and diagnosis.
 4. Review risks, test plan and the exact source-bound repair plan. Approve it.
-5. Show captured failing baseline tests, generated patch and post-change results.
+5. Open Verification to compare the baseline and post-change results. Select a changed file, navigate its diff hunks, and open the original source or return to verification.
 6. Inspect scoped security findings and the independent review.
 7. Open Repair Proof: demonstrate its status, artifact hashes, audit history and remaining concerns.
-8. Download JSON, HTML and the actual diff. Prepare release only after separate approval.
+8. Download the compact HTML summary, full evidence or actual diff. The compact summary defaults to omitting source and raw logs. Prepare release after approval.
 
 ## Rejected repair
 

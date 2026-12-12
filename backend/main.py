@@ -23,8 +23,11 @@ from backend.evidence_verifier import verify_record
 from backend.model_settings import ModelChoice, model_catalog, effective_settings, validate_choice
 from backend.readiness import require_safe_production
 from backend.proof import html_report
+from backend.proof_summary import proof_summary_html
+from backend.run_history import proof_statuses
 from backend.sandbox import configured_runner
-from backend.storage import Conflict, Store
+from backend.storage import Conflict
+from backend.sqlite_approval_store import SqliteApprovalStore
 from backend.worker import Worker
 from backend.publication import publication_policy, publish
 from backend.account_keys import account_settings, key_status, save_key, public_preferences
@@ -76,7 +79,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         from backend.firestore_store import FirestoreStore
         store = FirestoreStore(settings)
     else:
-        store = Store(settings.database_path)
+        store = SqliteApprovalStore(settings.database_path)
     identity, runner = Identity(settings, store), configured_runner(settings)
     github = GitHub(store, settings)
 
@@ -230,8 +233,13 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
                 "notice": "Capabilities report implementation and configuration separately; run evidence determines verification."}
 
     @app.get("/api/runs")
-    def runs(principal: Principal = Depends(authenticated)):
-        return store.list(principal.uid)
+    def runs(include_proof: bool = False, principal: Principal = Depends(authenticated)):
+        summaries = store.list(principal.uid)
+        if include_proof:
+            statuses = proof_statuses(store, principal.uid, [run["id"] for run in summaries])
+            for run in summaries:
+                run["proof_status"] = statuses.get(run["id"])
+        return summaries
 
     @app.post("/api/runs", status_code=201)
     def create_run(body: InvestigationInput, principal: Principal = Depends(authenticated)):
@@ -293,13 +301,14 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         run = find(run_id, principal)
         if run["state"] != State.AWAITING_APPROVAL or run["artifacts"].get("plan", {}).get("sha256") != body.plan_hash:
             raise Conflict("Approval must match the current plan and approval checkpoint.")
+        policy = None
         if body.publication_mode != "manual":
             if principal.is_demo or run["source"] != "github" or not settings.allow_github_release:
                 raise Conflict("Automatic publication requires an account, a GitHub repository and operator-enabled publication.")
             if not github.token(principal.uid):
                 raise Conflict("Connect your GitHub account in Configuration before authorizing publication.")
-            store.artifact(run_id, "publication_policy", publication_policy(run, principal.uid, body.publication_mode))
-        store.approve(run_id, body.plan_hash)
+            policy = publication_policy(run, principal.uid, body.publication_mode)
+        store.approve(run_id, body.plan_hash, policy)
         if (await runner.availability())["available"]:
             store.transition(run_id, State.AWAITING_SANDBOX, State.SANDBOX_INITIALIZATION, "Approved plan queued for isolated execution.")
         return find(run_id, principal)
@@ -322,6 +331,13 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         return HTMLResponse(html_report(evidence_record(find(run_id, principal))),
                             headers={"Content-Disposition": f'attachment; filename="omnis-{run_id}.html"',
                                      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"})
+
+    @app.get("/api/runs/{run_id}/summary.html", response_class=HTMLResponse)
+    def summary(run_id: str, include_source: bool = False, include_logs: bool = False,
+                principal: Principal = Depends(authenticated)):
+        html = proof_summary_html(find(run_id, principal), include_source=include_source, include_logs=include_logs)
+        return HTMLResponse(html, headers={"Content-Disposition": f'attachment; filename="omnis-{run_id}-summary.html"',
+                                          "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"})
 
     @app.get("/api/runs/{run_id}/patch.diff")
     def patch(run_id: str, principal: Principal = Depends(authenticated)):

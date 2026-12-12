@@ -9,13 +9,14 @@ Interactive OpenAPI documentation: `/docs`. Authentication mode is explicit: loc
 | POST /api/auth/register, /login, /logout | Local account lifecycle; Firebase accounts use the Firebase SDK |
 | GET /api/auth/me | Verified current identity |
 | GET /api/capabilities | Implementation/configuration and runner readiness |
-| GET, POST /api/runs | Owner history and structured issue intake |
+| GET, POST /api/runs | Owner history and structured issue intake. GET optionally accepts `include_proof=true` to include stored proof status or null. |
 | GET /api/runs/{id} | Owner run, artifacts, events, executions and usage |
 | POST /api/runs/{id}/approve | Exact plan/source approval; optional publication_mode manual, draft_pr or merge |
 | POST /api/runs/{id}/resume | Resume configuration/sandbox pause |
 | POST /api/runs/{id}/cancel | Cancel and discard stale stage output |
 | GET /api/runs/{id}/evidence | JSON proof/evidence export |
 | GET /api/runs/{id}/proof.html | Escaped HTML report with restrictive CSP |
+| GET /api/runs/{id}/summary.html | Owner download with pinned revision, execution counts, independent review decision and recomputed proof status. Optional `include_source` and `include_logs` flags default to false. |
 | GET /api/runs/{id}/patch.diff | Actual validated unified diff |
 | GET /api/runs/{id}/release-preview | Concrete proposed release metadata |
 | POST /api/runs/{id}/release | Exact proof-hash approval for download, draft PR or verified fast-forward publication |
@@ -27,7 +28,7 @@ Interactive OpenAPI documentation: `/docs`. Authentication mode is explicit: loc
 
 Input sizes, state transitions, path scope, response bounds, request rate and approval hashes are checked by conventional code. Model output has no authority to execute a command or transition a workflow. Repository tests run only through the configured isolated runner.
 
-Release requires recomputed verified evidence, an awaiting-release state and the current proof hash. A user can explicitly pre-authorise publication at plan approval, tied to that owner/repository/base/source/plan. GitHub publication also requires the operator switch and the user's own GitHub connection. Automatic merging accepts only VERIFIED without warnings, checks branch freshness and GitHub readiness, refuses protected/ruleset branches and uses a non-force fast-forward of the exact tested child commit. Failures preserve branch/PR artifacts; side effects are not blindly replayed. No hosting-deployment API is called. Repository workflows may react to an updated branch. Cancellation is blocked once release preparation starts.
+Release requires recomputed verified evidence, an awaiting-release state and the current proof hash. A user can explicitly pre-authorise publication at plan approval, tied to that owner/repository/base/source/plan. The backend commits the approval and policy in one transaction and records the policy hash in the approval. Legacy approvals without this binding use manual release. GitHub publication also requires the operator switch and the user's own GitHub connection. Automatic merging accepts only VERIFIED without warnings, checks branch freshness and GitHub readiness, refuses protected/ruleset branches and uses a non-force fast-forward of the exact tested child commit. Failures preserve branch/PR artifacts; side effects are not blindly replayed. No hosting-deployment API is called. Repository workflows may react to an updated branch. Cancellation is blocked once release preparation starts.
 
 
 ## Additional access and evidence endpoints

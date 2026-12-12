@@ -1,41 +1,24 @@
-# December 10 additions
+# OMNIS feature and verification matrix
 
-| Feature | Implemented | Actual validation |
-|---|---|---|
-| Dedicated profile editor and registration details | Yes | Local browser/API and owner-isolation unit checks; new production profile check pending |
-| Per-account encrypted model keys | Yes | Encryption, cross-owner rejection, no operator fallback and private-field filtering checked; no live model call |
-| Automatic recursive polyglot source inspection | Yes | Nested Python/TS/link fixtures checked; 120-file/1-MB limits explicit |
-| Requested language toolchains | Image/driver implemented | Cloud build/actual fixture acceptance in progress; not yet live-verified |
-| Optional automatic PR and merge | Yes | Isolated policy/branch/check tests; no live GitHub write acceptance |
+Local checks on December 12 cover the working tree. The production evidence below belongs to the December 10 release at 95164d0 or the earlier recorded Python repair. See [TESTING.md](../TESTING.md) for the commands and [PROJECT_STATUS.md](../PROJECT_STATUS.md) for the release record.
 
-# Master prompt implementation and readiness
-
-Do not equate implementation with live verification. This matrix tracks the requested responsibilities and deliverables without substituting mock results.
-
-| Deliverable | Implementation | Verification / remaining gate |
+| Feature | Implemented | Evidence and open checks |
 | --- | --- | --- |
-| React frontend | Workspace, issue form, activity, source, architecture, plan, diff, tests/security/review, proof, release, settings, sign-in | Build passes; expanded browser checks in progress |
-| FastAPI backend | Typed protected routes, worker, input/output bounds and health/capabilities | Backend tests and real HTTP ingestion checked |
-| Database | Relational local adapter plus transactional Firestore adapter, versioned rules/indexes | 3 real Firebase emulator tests pass; cloud DB and worker credentials configured; actual running-API cloud persistence/isolation checks pass |
-| Authentication | Firebase email/Google sign-in, sign-out/reset, signed-token validation, isolated signed guest demo; optional local accounts | Live cloud email signup/sign-in/token check passed; Google popup still needs browser validation |
-| GitHub integration | Encrypted owner connections, accessible repositories/branches, pinned ingestion | Public ingestion live-tested; private credentials/PR publication not exercised |
-| Repository intelligence | Source hashes, bounded inventory, AST symbols/import graph, dependencies, entry points, tests and targeted retrieval | Real repository indexing checked; Python is the supported repair profile |
-| Multi-agent responsibilities | All ten responsibilities wired as typed/model or deterministic stages with execution records | Orchestration/policy tests use explicit test doubles |
-| Orchestrator | Valid transitions, persistent queue, approval boundaries, cancellation, transient model retries, conservative restart recovery | Tested locally; single worker deployment profile |
-| Diagnosis and planning | Schema/citation/path validation, confidence, alternatives, risks and checks | Live provider keys unavailable |
-| Isolated repair | Docker restrictions, immutable snapshots, approved source hashes, bounded patch, protected tests/config | Actual Linux CI harness verified; Windows engine unavailable; web-app remote runner supported but not provisioned |
-| Diff viewer | Actual before/after Monaco diff and downloadable unified patch | Compiled; actual live repair artifact pending |
-| Testing pipeline | Real Docker harness, syntax/build checks, baseline/post counts/commands/logs/snapshot hashes | Actual Linux CI Docker harness passes baseline/good/bad manual patch checks; full live AI workflow and web runner provisioning remain pending |
-| Security | Changed-source AST and credential-pattern checks with severity and scope limits | Pattern checks tested; no comprehensive audit or dependency-advisory scan claimed |
-| Independent review | Fresh context omits repair reasoning/diagnosis conclusions; optional separate provider/model | Rejection policy tested; live reviewer key unavailable |
-| Repair Proof | Evidence manifest, audit chain, deterministic status, JSON/HTML, portable source bundle and offline consistency verifier | Tampering/missing/failing evidence tests pass; HTML download checked; real verified repair pending |
-| Audit history | Append-only events/artifacts and SHA-256 chain | Tampering/database guards tested; not administrator-proof storage |
-| Usage/cost | Stage/provider/model tokens and reported cost; unknown remains unknown | Policy tests record usage; live provider quota not configured |
-| Release preparation | Exact proof approval, branch/commit metadata, concrete PR title/body preview, download preparation, optional draft PR | External action disabled until approved; no merge/deploy automation |
-| Deployment configuration | API Dockerfile/Render blueprint, Cloudflare API proxy, separate cloud API/runner systemd units and HTTPS configurations | Full image build and real HTTPS/Docker runner pass CI; always-on cloud hosts not provisioned; not publicly deployed |
-| Disposable Daytona hosts | Versioned trusted snapshot, strict upload whitelist, inner Docker, private/network-blocked ephemeral hosts, bounded lifecycle and deletion checks | Policy tests pass; actual provider credentials, snapshot provisioning, nesting/isolation and cloud execution remain unverified |
-| Technical documentation | README, architecture/status/decisions/tasks/tests, API/database/agent/deployment/demo docs | Maintained alongside implementation |
-| Reproducible demonstration | Checkout bug with preserved objective regression tests and good/bad manual runner smoke scenarios | Source exists; no host execution; full live AI scenarios pending prerequisites |
-| Final presentation | Demonstration script and presentation outline | Final evidence-based recording/deck cannot be completed before live scenarios exist |
-
-Optional semantic embeddings and broad language execution are not prerequisites for the supported Python demonstration; they must not be implied. Organization administration and comprehensive security auditing are not established by this build. The full submission is not ready until the live gates above are completed.
+| Workbench and activity | Owner history, workflow events, source and architecture, plan, diff, verification, proof and release | Frontend production build and local Chromium guest journey passed. New source search covers captured paths and lines and links to Monaco. |
+| Investigation filters and recovery | Repository/date/state/proof filters, approval queue, stopped-stage context and prefilled duplication | History uses recorded evidence. Duplicates start at intake with separate approval. |
+| Verification dashboard and navigation | Baseline/post-change comparison, changed files, independent review and navigation between source, diff hunks and evidence | Uses the recorded run artifacts and original snapshots. |
+| Shareable proof summary | Owner-only compact HTML with recomputed status and optional captured source and logs | SQLite API tests cover attachment protection, opt-in content and inconsistent proof. |
+| Authentication and profiles | Firebase password and Google sign-in, optional local accounts, private profiles, isolated guest sessions | Public password identity and profile isolation passed earlier. Google popup interaction remains open. |
+| Persistence | SQLite and Firestore, transactional transitions and approvals, per-owner access | Local policy suite passed. Three earlier emulator checks and public Firestore acceptance are recorded. The current run skipped the opt-in emulator tests. |
+| GitHub intake | Encrypted owner-scoped connection, branch discovery, pinned commit/blob reads | Public repository intake passed. Live private-repository intake remains open. |
+| Static inspection | Bounded recursive Python syntax/local imports, JS/TS relative imports and Markdown links | Static finding tests and a public GitHub inspection passed. Results state coverage and may include files beyond the smaller captured repair snapshot. |
+| Investigation and planning | Typed stages, validated source references, plan and approval gates, persistent queue, cancellation and recovery | Earlier Groq Python repair passed through diagnosis and approval. Gemini and OpenRouter lack complete live repair evidence. |
+| AI credentials and usage | Encrypted per-account provider keys, no operator-key fallback, usage and reported costs | Earlier public account isolation and key removal passed without model calls. Unknown cost remains unknown. |
+| Isolated execution | Local Docker, authenticated remote Linux runner and disposable Daytona hosts with restricted inner Docker | Earlier Linux Docker/HTTPS acceptance and public Python repair passed. Fresh execution from the restored final snapshot remains open. |
+| Additional language profiles | Fixed JavaScript, TypeScript, Java, Kotlin, C, C++, Rust, Go and R profiles, plus HTML/CSS validation | Trusted fixtures passed before final snapshot capture. HTML/CSS ran static validation with zero behavior tests. Flutter/Dart execution is deferred. |
+| Patch and verification | Source-hash validation, test preservation, baseline and post-patch reports with scoped security checks | Earlier public Python repair changed 4 failures out of 8 to 8 passes. Docker CI exercised manually authored passing and failing patches. The scoped checks do not include dependency advisory scanning. |
+| Independent review | Fresh context with actual diff and execution evidence | Earlier public Groq review passed. Local policy tests exercise review rejection. |
+| Repair Proof and audit history | Deterministic status, hash chain, JSON/HTML and portable proof ZIP, offline recheck | Earlier public proof recomputed VERIFIED. Local guest bundle recomputed NOT_VERIFIED and passed integrity. Hashes establish consistency and are not signatures. |
+| Publication | Manual release, optional approved automatic draft PR or exact non-force fast-forward | Local policy tests passed, including binding consent to the accepted approval. Live private publication and merge remain open. |
+| Deployment | Cloudflare Pages, Render Free API, Firebase identity/Firestore and Daytona, with separate host configs available | December 10 production revision and CI are recorded. Sustained load and always-on operations remain unverified. |
+| Submission material | Demo guide, feature matrix, architecture and evidence records | Successful Python run evidence exists. Final recording/deck and a recorded rejected product scenario remain open. |

@@ -1,3 +1,14 @@
+- [x] Add verification comparison, investigation recovery and duplication, history filters, source/diff links and compact proof export.
+
+# December 12 audit
+
+- [x] Add and locally verify captured-source search, source navigation and investigation-list return.
+- [x] Protect investigation detail reads across selection and session changes.
+- [x] Bind automatic publication consent atomically to the accepted approval and exercise the SQLite policy regression.
+- [x] Align README, workflow, verification and deployment references with recorded evidence.
+- [ ] Exercise the updated Firestore approval transaction against the Firebase emulators.
+- [x] Preserve the active Daytona manifest by keeping the SQLite publication extension in the API adapter.
+
 # December 10 — account controls and broader inspection
 
 - [x] Add dedicated My profile and My AI keys navigation and forms.
@@ -5,8 +16,10 @@
 - [x] Remove shared/legacy operator-key fallback from account model requests.
 - [x] Add automatic recursive source findings and visible coverage limits.
 - [x] Add polyglot toolchain image/driver and actual-container acceptance helper.
-- [ ] Complete cloud image build and language fixture acceptance.
-- [ ] Activate matching snapshot and verify the deployed account/profile flow.
+- [x] Complete cloud image build and non-Flutter language fixture acceptance.
+- [x] Activate matching snapshot and verify the deployed account/profile/key-isolation flow.
+- [x] Push implementation to main and confirm Render deployment/CI success.
+- [ ] Execute the final restored-snapshot smoke check (blocked by automatic approval-review usage limit; not executed).
 - [ ] Live private-repository and automatic GitHub publication acceptance with the account owner's connection.
 
 # OMNIS tasks

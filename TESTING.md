@@ -1,3 +1,34 @@
+# Workbench update verification — December 12, 2026
+
+- `npm run build` passed TypeScript and Vite. Existing chunk-size and compiler-directive warnings remain.
+- `.\.venv\Scripts\python.exe -m pytest` returned 101 passed and 3 optional Firebase emulator skips. Added compact report integrity, escaping, opt-in data and owner authorization checks.
+- `npm test` returned 3 passed.
+- `.\.venv\Scripts\python.exe .omnis\audit_workbench_release.py` passed the local Chromium smoke with an isolated SQLite database. It exercised the approval and proof filters, before/after screen, compact export, and creation of an independent duplicate run. It made no model or runner calls.
+- `.\.venv\Scripts\python.exe -c "from backend.daytona_snapshot import snapshot_name; print(snapshot_name())"` returned `omnis-docker-708f42599edf18e730c9` after isolating SQLite approval storage from the trusted runner manifest.
+
+# Local audit — December 12, 2026
+
+| Check | Result |
+| --- | --- |
+| `npm test` | 3 passed. Tests cover source search matching and truncation, and invalidating the run cache across sessions. |
+| `npm run build` | TypeScript and Vite passed. Vite reported large chunks and a bundled React compiler directive warning. An initial Windows build exposed a same-name casing conflict, resolved by naming the search helper `searchCapturedSource.ts`. |
+| `.\.venv\Scripts\python.exe -m pytest` | 99 passed, 3 optional Firebase emulator tests skipped, 1 Starlette deprecation warning. The SQLite approval and legacy-consent regressions passed. |
+| `.\.venv\Scripts\python.exe -m pytest backend/tests/test_publication.py` | 11 passed on the final schema formatting. |
+| `.\.venv\Scripts\python.exe .omnis\audit_browser.py` with project root on `PYTHONPATH` | Real local Chromium with a temporary SQLite API passed guest source search and editor navigation, overview and 390px width, logout, password registration/profile save, and rapid run switching with an intentionally delayed response. ZIP integrity passed and recomputed `NOT_VERIFIED`. The first browser attempt timed out. The isolated headless configuration then passed with no model, Firebase, GitHub or runner calls. |
+| `docker version --format "{{.Server.Version}}"` | Exit 1. The Docker engine named pipe was unavailable, and Docker reported denied access to its user config. No local container execution was verified. |
+| `.\.venv\Scripts\python.exe -m scripts.prepare_daytona_snapshot --stage-only .omnis/daytona-context-audit-dec12` | Staged trusted inputs and computed `omnis-docker-1e1e603206bcfa9554af` locally. The approved deployed snapshot has a different manifest. Cloud provisioning and execution were not run. |
+| `.\.venv\Scripts\python.exe -m scripts.check_source_secrets` and `git diff --check` | Bounded publishable-source scan and whitespace validation passed. Relative Markdown links passed across 14 project and reference documents. |
+
+# Final release verification — December 10, 2026
+
+Source 95164d09ba09d64bee0250758d60604f0ae71b9d is on main. Render get_deploy reconfirmed dep-dcd1lmuq1p3s7399ej80 status=live on that source. GitHub run 48463226056 succeeded; backend job 148868598738 reports 98 passed, 3 optional skipped, 1 deprecation warning. Frontend build/API image/manifest checks and actual existing Python Docker/HTTPS isolation passed. The release-time public HTTP check returned 200 and found the new account-key/profile UI.
+
+`scripts.prepare_daytona_snapshot --use-free-credits` completed the final non-Flutter image and 11 profile checks: Python, JavaScript, TypeScript, Java, Kotlin, C, C++, Rust, Go and R each returned exit 0 / 1 executed fixture test / 0 failures, errors and skips; HTML/CSS returned exit 0 / passing validation / 0 behavior tests. Captured raw summary and exit 0 are in ignored .omnis/daytona-provisioning.json. Snapshot omnis-docker-708f42599edf18e730c9 is active; bootstrap deletion confirmed. These are trusted fixture checks before snapshot capture, not autonomous AI repairs across all languages. Reading full reports during snapshot capture timed out; no full-report download is claimed.
+
+Ignored `.omnis/check_public_account_controls.py` completed actual public Firebase/Firestore checks with two temporary identities. Profile save/read, cross-owner isolation, encrypted model-key storage/private-field filtering, key removal, no operator fallback, and a real 3-file GitHub inspection passed. No model calls or repository execution were made. Only those temporary identities/documents were removed. Results are saved in .omnis/public-account-controls-result.json.
+
+The final restored-snapshot execution and build-cache disappearance check were NOT EXECUTED: exec approval review failed because the usage limit was reached. This was not a determination that the action was unsafe, and no alternate execution path was used to bypass it. Private-repository/automatic GitHub publication and sustained-load acceptance remain unverified. Temporary private-cache deletion was requested earlier; final disappearance was not reconfirmed.
+
 # Flutter deferral and retained language evidence
 
 Owner explicitly deferred Flutter/Dart. The active build process was stopped; host a05c23d2-6eb6-41af-b223-1e6689338bbc deletion was confirmed by the exact-name check and provider delete completion. Earlier snapshot build 3224ec1bb59c1d47b8cb reached actual language acceptance: JavaScript, TypeScript, Java, Kotlin, C, C++, Rust, Go and R each passed one executed fixture test; HTML/CSS validation passed with zero behavior-test counts. Flutter returned no completed valid report, so no Flutter acceptance is claimed. Final non-Flutter build is in progress.

@@ -9,6 +9,7 @@ from backend.integrations import GitHub
 from backend.main import create_app
 from backend.publication import publication_policy, publish, publish_if_authorized
 from backend.storage import Conflict, digest
+from backend.sqlite_approval_store import SqliteApprovalStore
 from backend.tests.test_repair import settings, completed_run
 from backend.tests.test_repair import PipelineProvider
 from backend.repository import fixture_index
@@ -34,13 +35,29 @@ def test_automatic_publication_needs_exact_owner_source_and_plan_consent(setting
         policy = publication_policy(run, run['owner_uid'], 'merge')
         store.artifact(run['id'], 'publication_policy', policy)
         asyncio.run(publish_if_authorized(store, settings, run['id']))
+        call.assert_not_called()
+        consented = store.get(run['id'])
+        consented['approval']['publication_policy_hash'] = digest(policy)
+        bound = SimpleNamespace(get=lambda _: consented, note=lambda *_: None)
+        asyncio.run(publish_if_authorized(bound, settings, run['id']))
         assert call.call_args.args[-1] == 'github_merge'
-    changed = deepcopy(store.get(run['id']))
+    changed = deepcopy(consented)
     changed['branch'] = 'different-target'
     fake = SimpleNamespace(get=lambda _: changed, note=lambda *_: None)
     with patch('backend.publication.publish', AsyncMock()) as blocked:
         asyncio.run(publish_if_authorized(fake, settings, run['id']))
         blocked.assert_not_called()
+
+
+def test_losing_automatic_approval_leaves_manual_consent_intact(settings):
+    _, run, _, _ = completed_run(settings)
+    store = SqliteApprovalStore(settings.database_path)
+    policy = publication_policy(run, run['owner_uid'], 'merge')
+    with pytest.raises(Conflict):
+        store.approve(run['id'], policy['plan_hash'], policy)
+    stored = store.get(run['id'])
+    assert stored['approval']['publication_policy_hash'] is None
+    assert 'publication_policy' not in stored['artifacts']
 
 
 @pytest.mark.parametrize('block', ['protected', 'moved', 'failed', 'rules', 'too_many'])
@@ -123,4 +140,5 @@ def test_plan_publication_consent_is_recorded_before_execution_and_cannot_replay
         assert response.status_code == 200
         policy = response.json()['artifacts']['publication_policy']['data']
         assert policy['mode'] == 'merge' and policy['repository'] == 'owner/demo' and policy['plan_hash'] == plan
+        assert response.json()['approval']['publication_policy_hash'] == digest(policy)
         assert client.post('/api/runs/' + run['id'] + '/approve', json=body).status_code == 409

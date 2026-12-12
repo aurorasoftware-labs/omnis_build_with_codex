@@ -1,3 +1,26 @@
+# Workbench update — December 12, 2026
+
+- Added a before/after verification dashboard, history filters and approval queue, investigation recovery and duplication, source-to-diff navigation, and an owner-only compact HTML proof summary.
+- Moved the SQLite publication approval extension into the API adapter. The recomputed trusted snapshot remains `omnis-docker-708f42599edf18e730c9`, matching the existing Render configuration.
+- The existing Render service is linked to GitHub `main`. It uses Firebase Auth and Firestore in `omnis-asl`. See the latest entry in TESTING.md for release verification.
+
+# Local code audit — December 12, 2026
+
+- Added browser-side search across captured file paths and source lines, editor links for captured automatic findings, and a way back to the investigation list. Failed detail loads can be retried. Switching runs discards stale detail requests, and a cleared session cannot repopulate the browser's detail cache.
+- SQLite and Firestore now write automatic publication consent in the same transaction as plan approval. The worker checks that the approval binds the exact policy hash. Legacy unbound policies retain manual release.
+- The frontend describes Daytona's reported snapshot availability separately from recorded execution. This audit did not create a cloud run or change the public release. The December 10 live acceptance and remaining gates are recorded below.
+- Local validation passed 99 backend tests (3 optional emulator skips), 3 frontend tests, the production build, and a Chromium smoke. Docker server access is blocked locally. The approval change alters a trusted input, so publishing this backend with Daytona requires provisioning and verifying `omnis-docker-1e1e603206bcfa9554af`.
+
+# Confirmed release — December 10, 2026
+
+Implementation is pushed to main at 95164d09ba09d64bee0250758d60604f0ae71b9d. Render deployment dep-dcd1lmuq1p3s7399ej80 is live on that commit; the final read-only deployment check confirmed this status. Cloudflare returned HTTP 200 and served the new profile/account-key UI during release validation. GitHub Actions run 48463226056 completed successfully: 98 backend tests passed, 3 optional emulator tests skipped; frontend/API images, packaged controller inputs and existing actual Docker/HTTPS isolation checks passed.
+
+Final non-Flutter snapshot omnis-docker-708f42599edf18e730c9 is active and configured on Render as omnis-runner:polyglot-v1 (1536 MiB, 180 seconds, bounded 256 PIDs). Actual trusted-container acceptance passed one fixture each for Python, JavaScript, TypeScript, Java, Kotlin, C, C++, Rust, Go and R; HTML/CSS validation passed with zero invented behavior tests. The bootstrap host deletion is confirmed. Temporary build-cache deletion was requested; its final disappearance was not reconfirmed.
+
+Actual public acceptance passed: Firebase test identity, profile save/owner isolation, recursive GitHub source reading, encrypted Firestore key storage, cross-account key isolation, key removal and absence of operator-key fallback. These checks made zero model requests and executed no repository code. Only the two temporary test accounts and their documents were removed.
+
+Remaining gates: a fresh execution through the restored final snapshot, live private-repository publication/merge, Google popup interaction, and sustained-load/operations acceptance. The final restored-runner smoke check did not execute: automatic approval review could not complete because of the usage limit, not a safety finding. Render Free availability and finite Daytona credits prevent an unrestricted always-on production claim. Earlier in-progress entries below are historical.
+
 # Owner scope update — December 10
 
 Flutter/Dart execution is explicitly deferred by the owner. Its active build was stopped and its exact temporary host deletion confirmed. Source text inspection remains available. The release image includes Python, JavaScript/TypeScript, Java/Kotlin, C/C++, Rust, Go, R and HTML/CSS validation. Actual earlier container acceptance passed JavaScript, TypeScript, Java, Kotlin, C, C++, Rust, Go and R with one executed fixture test each, and HTML/CSS static validation with zero invented tests. The final non-Flutter snapshot build/activation is in progress. The owner explicitly requested pushing to main.

@@ -1,6 +1,6 @@
 # Deployment and environment
 
-Prepared files are not a claim of a deployed website. Firebase Auth and Firestore configuration were approved and deployed to omnis-asl; the frontend/API/runner have not been published.
+The December 10 release runs on Cloudflare Pages, Render, Firebase and Daytona. See [release evidence](../PROJECT_STATUS.md) for the deployed revision, checks and open acceptance gates. Local changes require a separately approved release.
 
 ## Topology
 
@@ -8,7 +8,7 @@ Cloudflare Pages serves the React build. A same-origin Pages Function proxies `/
 
 ## Cloudflare Pages
 
-- Connect GitHub repository `aurorasoftware-labs/omnis_build_with_codex`, production branch `codex/omnis-platform` (the implementation is not on `main`).
+- Connect GitHub repository `aurorasoftware-labs/omnis_build_with_codex`, review the Pages production branch before releasing. The recorded Render release uses `main`.
 - Root directory: repository root; Node version: 24.
 - Build command: `npm ci && npm run build`.
 - Output directory: `dist`.
@@ -37,7 +37,7 @@ OMNIS_REMOTE_RUNNER_TOKEN=<dedicated-random-secret>
 
 Supply service-account JSON as a backend secret file. Prefer a dedicated worker account with Firestore data access rather than broad project Owner access. Application-default workload identity can replace a file on hosts that support it. No CLI refresh token is copied into the product.
 
-In Render, choose New > Blueprint and connect the private GitHub repository with access granted only as needed. Review `render.yaml` on `codex/omnis-platform`; it selects the Free preview instance and disables automatic deployment. Under the created service's Environment settings, add secret file `firebase-service-account.json` using the approved local credential. Its runtime path is `/etc/secrets/firebase-service-account.json`. Backend-only model credentials belong in this same service's Environment Variables, never Cloudflare's frontend build variables. Do not upload the entire local `.env`, which includes development settings and local paths.
+In Render, choose New > Blueprint and connect the private GitHub repository with access granted only as needed. Review `render.yaml` on `main`; it selects the Free preview instance and disables automatic deployment. Under the created service's Environment settings, add secret file `firebase-service-account.json` using the approved local credential. Its runtime path is `/etc/secrets/firebase-service-account.json`. Account provider credentials are entered in My AI keys and encrypted by the backend. Frontend build variables hold only public client configuration. Do not upload the entire local `.env`, which includes development settings and local paths.
 
 The Docker image also includes the compiled website as an optional fallback on the API origin. The blueprint derives its initial exact HTTPS origin from Render's platform hostname. For the selected Cloudflare + Render setup, replace `OMNIS_ALLOWED_ORIGINS` with the actual Cloudflare HTTPS origin before testing browser writes. Multiple explicitly authorized origins can be comma-separated. Add the Cloudflare hostname to Firebase Authentication > Settings > Authorized domains. In Cloudflare set `OMNIS_API_ORIGIN` to the actual Render HTTPS URL, then redeploy Pages. Test `/api/health` through the Cloudflare domain as well as the Render domain. This checks proxy routing, not repair readiness.
 
@@ -49,7 +49,7 @@ The health route is `/api/health`. It indicates the API is serving, not that mod
 
 For always-on cloud hosting independent of this computer, see [cloud API and runner installation](CLOUD_RUNNER.md). This includes separate systemd units, HTTPS proxy configurations, backend-only environment templates and actual network/container acceptance checks. Host provisioning remains constrained to ₹0 spending; no free always-on capacity is assumed.
 
-The optional [Daytona integration](DAYTONA_RUNNER.md) provisions disposable cloud hosts around the same restricted Docker executor instead of a dedicated VM. Code and policy tests are implemented; actual execution on the owner's Daytona account is not yet verified. The supplied wallet screenshot shows $100 in free credits and no payment card. Only the adult account operator should configure provider access. Keep product execution disabled until snapshot provisioning and actual provider isolation acceptance pass.
+The optional [Daytona integration](DAYTONA_RUNNER.md) provisions disposable cloud hosts around the same restricted Docker executor instead of a dedicated VM. A previous Python snapshot completed an actual public repair and the current polyglot image passed fixture checks before capture. A fresh execution from that restored polyglot snapshot remains open. The supplied wallet screenshot shows $100 in free credits and no payment card. Only the adult account operator should configure provider access. Keep product execution disabled until snapshot provisioning and actual provider isolation acceptance pass.
 
 Use a separate Linux machine/VM with a working Docker engine. No production secrets, cloud credential files or Docker socket are passed into repair containers.
 

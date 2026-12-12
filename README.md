@@ -15,7 +15,7 @@ Source investigation accepts bounded UTF-8 text across languages. The original p
 
 Actual production run `5a232125-e64c-4b2c-9533-f8ed9500a6ea` repaired the deliberately faulty `aurorasoftware-labs/test` repository at `889a2e3598713f044d9b51e3c6931d604f14b489`: **4 failed / 4 passed before; 8 passed after**, tests unchanged, both execution hosts deleted, independent review approved, proof `VERIFIED`. The downloaded bundle's offline verifier recomputed that status and valid integrity. This establishes that case within the stated checks, not correctness for arbitrary repositories.
 
-The dashboard redesign, profile registration and optional automatic publication are additions after that run. See [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) for their actual deployment and acceptance status. Do not treat implemented code or unit-test doubles as a live GitHub publication result.
+The December 10 public release includes the redesigned dashboard, profile registration and optional automatic publication. Its account and source-inspection checks passed. Re-execution from the restored polyglot snapshot and live private-repository publication remain open. See [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) for their actual deployment and acceptance status. Do not treat implemented code or unit-test doubles as a live GitHub publication result.
 
 ## Using the application
 
@@ -24,9 +24,15 @@ The dashboard redesign, profile registration and optional automatic publication 
 3. Open **My AI keys** and save your own Gemini, Groq or OpenRouter key. It is encrypted and linked to your authenticated account. Select the provider/model in Configuration. Missing account keys never fall back to operator keys.
 4. Connect GitHub in Configuration for private repositories, repository browsing or publication. Public repositories can be inspected without a connection, subject to GitHub rate limits.
 5. Choose **New investigation → GitHub repository**, enter `owner/repository` and select the branch. **Find issues automatically** is enabled by default: no bug description is required. Disable it to supply a known issue. Automatic findings list real file/line references, confidence and coverage; the AI then investigates a bounded repair context. Discovery may return no supported repair target: the repair attempt stops without generating a plan, rather than inventing a defect. This does not establish that the repository is bug-free.
-6. Inspect the source, diagnosis and plan. Approve that exact plan. Choose manual release, an automatic draft PR, or an automatic publish-and-merge policy for this investigation.
+6. In Source explorer, search captured file paths or source text and select a match to jump to its file or line. Automatic findings link to the editor when their file is in the captured repair snapshot. Workbench returns to the investigation list. Then inspect the diagnosis and plan. Approve that exact plan. Choose manual release, an automatic draft PR, or an automatic publish-and-merge policy for this investigation.
 7. Read baseline/repaired test output, scoped security checks and independent review. A missing, failed, rejected or mismatched result cannot become fully verified.
-8. Download JSON, HTML or the complete source/patch/proof ZIP. GitHub publication needs your own connection with suitable permissions and operator-enabled publication.
+8. Open **Verification** to compare baseline and post-change reports, review changed files and see the independent review. Open the diff or proof bundle from that screen.
+9. In **Repair Proof**, download JSON, the full HTML report or the source/patch/proof ZIP. **Download HTML summary** includes the repository and pinned revision. Captured source, patch and raw logs are opt-in.
+10. If an investigation stops, its recovery panel shows the recorded reason and available actions. Duplicating a stopped run prefills a new investigation that captures its own source and requires fresh approval.
+
+Filter up to 100 recent runs by repository, creation date, workflow state or recorded proof status. **Awaiting my approval** groups plan and release checkpoints. From a changed file in Source explorer, **View file changes** opens the closest diff hunk to the selected source line. The diff links back to original source and verification evidence.
+
+GitHub publication needs your own connection with suitable permissions and operator-enabled publication.
 
 Guest demo sessions expire, are isolated from signed-in accounts, and use the real bundled sample. They cannot connect GitHub or publish repairs. Guest AI uses no account or operator keys; source exploration and honest incomplete evidence remain available.
 
@@ -51,7 +57,7 @@ Primary implementation: [backend/repository.py](backend/repository.py), [backend
 
 Publication is disabled unless `OMNIS_ALLOW_GITHUB_RELEASE=true` on the backend. Enabling it makes the feature available; it does not authorise changes to every connected repository.
 
-Each investigation defaults to **manual release**. When approving its plan, the owner can explicitly authorise an automatic draft PR or automatic publication and merge. That immutable consent records the owner, repository, base branch, source hash and plan hash. A guest cannot grant it. Old investigations do not acquire consent retroactively.
+Each investigation defaults to **manual release**. When approving its plan, the owner can explicitly authorise an automatic draft PR or automatic publication and merge. The accepted approval and immutable consent are saved in one transaction. The approval carries the policy hash and the policy records the owner, repository, base branch, source hash and plan hash. A guest cannot grant consent. Older approvals that lack the policy hash use manual release.
 
 Before publication, the backend recomputes proof eligibility and atomically claims the exact proof once. It uses GitHub's Git Data API to create replacement blobs, a tree based on the pinned original commit, one child commit and a dedicated `codex/omnis-…` branch. It then creates a PR against the selected base. A partially completed external action is recorded and is not replayed blindly after restart.
 
@@ -81,6 +87,8 @@ Render Free can sleep when idle. Daytona free credits are finite. No always-on r
 
 ## Local development
 
+The December 12 workbench update adds source search, investigation filters and recovery, before/after verification, and a compact proof summary. Automatic publication consent binds to the accepted approval. See [TESTING.md](TESTING.md) for verification results.
+
 Use Node/npm and the pinned Python environment. Repository code must still execute only through the configured isolated runner.
 
 ```powershell
@@ -93,6 +101,7 @@ npm ci
 Open http://127.0.0.1:5173. API docs: http://127.0.0.1:8000/docs. Keep development services on loopback, and stop the launcher before starting another copy. Existing ignored configuration is preserved.
 
 ```powershell
+npm test
 npm run build
 .\.venv\Scripts\python.exe -m pytest
 .\.venv\Scripts\python.exe -m scripts.check_source_secrets
@@ -108,6 +117,7 @@ Use [.env.example](.env.example) as the variable reference; deploy secrets throu
 - [Current implementation and deployment status](PROJECT_STATUS.md)
 - [Actual commands and verification](TESTING.md)
 - [Architecture](ARCHITECTURE.md)
+- [Feature and verification matrix](docs/FEATURE_MATRIX.md)
 - [API](docs/API.md)
 - [Database and ownership](docs/DATABASE.md)
 - [Deployment](docs/DEPLOYMENT.md)

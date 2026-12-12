@@ -11,7 +11,7 @@ Firebase replaces Supabase by owner request. The selected cloud database is Fire
 - `runs/{uuid}/artifacts/{kind}`: separate bounded evidence documents with SHA-256 and timestamps.
 - `runs/{uuid}/agents/{uuid}`: stage status, prompt version, start/end and failure information.
 - `runs/{uuid}/usage/{uuid}`: provider/model tokens and reported monetary cost where known.
-- `runs/{uuid}/approvals/{repair|release}`: exact plan/source or proof/action approval.
+- `runs/{uuid}/approvals/{repair|release}`: exact plan/source or proof/action approval. An automatic publication policy is created with repair approval in the same transaction, and the repair document binds the policy's hash.
 - `profiles/{uid}`: account preferences.
 - `profiles/{uid}/credentials/github`: encrypted repository credential, backend only.
 - `owner_queues/{uid}`: transactionally guarded active-work quota.
@@ -22,7 +22,7 @@ All direct client reads/writes are denied by the deployed rules. The trusted bac
 
 ## Local SQLite adapter
 
-`.omnis/workspace.sqlite3` supports local single-operator or password-account development. Tables include runs, workflow_events, artifacts, approvals, release_approvals, agent_executions, model_usage, integrations, preferences, accounts and sessions. Startup performs additive migrations and preserves existing records. Audit events and artifacts have update/delete guards; a database administrator can still bypass these protections, so no administrator-proof immutability claim is made.
+`.omnis/workspace.sqlite3` supports local single-operator or password-account development. Tables include runs, workflow_events, artifacts, approvals, release_approvals, agent_executions, model_usage, integrations, preferences, accounts and sessions. Startup performs additive migrations and preserves existing records. The nullable approval publication-policy hash requires no data backfill. Missing hashes preserve manual release. Audit events and artifacts have update/delete guards; a database administrator can still bypass these protections, so no administrator-proof immutability claim is made.
 
 Password accounts use salted scrypt hashes; sessions store only random-token hashes and use HttpOnly/SameSite cookies. Production hosting should use Firebase ID tokens and backend credentials, or a properly configured same-origin secure account deployment.
 

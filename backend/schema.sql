@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS artifacts (
 );
 CREATE TABLE IF NOT EXISTS approvals (
     id TEXT PRIMARY KEY, run_id TEXT NOT NULL UNIQUE REFERENCES runs(id),
-    plan_hash TEXT NOT NULL, created_at TEXT NOT NULL
+    plan_hash TEXT NOT NULL, created_at TEXT NOT NULL, publication_policy_hash TEXT
 );
 CREATE TABLE IF NOT EXISTS model_usage (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

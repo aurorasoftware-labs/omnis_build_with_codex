@@ -26,6 +26,7 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - run: npm ci
+      - run: npm test
       - run: npm run build
       - name: Build website and API deployment image
         run: docker build -t omnis-web:ci .

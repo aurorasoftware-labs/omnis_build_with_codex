@@ -28,7 +28,7 @@ The owner's follow-up supersedes the earlier feature deferrals. Implement the fu
 - Owner created Firebase project `omnis-asl` and selected Mumbai (`asia-south1`).
 - Owner approved deploying Firebase Auth and Firestore configuration; deployment succeeded. The default database is Standard edition in Mumbai; billing remains disabled.
 - Owner approved Docker Desktop and required Windows component setup. Docker installed; the engine reports no usable virtualization. Do not execute repository code on the host as a workaround.
-- Owner named Gemini, Groq and OpenRouter and subsequently added their keys to Render. Actual key names are confirmed; provider quota and live AI execution remain unverified.
+- Owner named Gemini, Groq and OpenRouter and subsequently added their keys to Render. The recorded live repair exercised Groq. Gemini and OpenRouter remain unverified live for a full repair. Current account requests use the signed-in owner's configured key.
 
 ## Daily delivery gates
 

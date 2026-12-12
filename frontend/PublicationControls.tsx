@@ -29,9 +29,13 @@ export function PublicationPanel({ run, caps, busy, action }: { run: Run; caps: 
   const release = run.artifacts.release?.data;
   const created = release || run.artifacts.release_pr?.data;
   const available = Boolean(caps?.github_release_enabled && caps?.github_connected);
+  const policy = run.artifacts.publication_policy;
+  const modeLabel = policy && run.approval?.publication_policy_hash === policy.sha256
+    ? policy.data.mode === 'merge' ? 'Automatic publish and merge' : 'Automatic draft pull request'
+    : 'Manual approval';
   return <div className="report publication-panel"><span className="eyebrow">GITHUB PUBLICATION</span><h3>{release?.merged ? 'Repair published and merged' : created?.pull_request_url ? 'Your pull request' : 'From verified repair to your repository'}</h3>
     <p><strong>{run.repository}</strong> / {run.branch}</p>
-    <div className="publication-summary"><span>Verification <strong>{proof?.data.verification_status || 'NOT_VERIFIED'}</strong></span><span>Publication policy <strong>{run.artifacts.publication_policy?.data.mode || 'Manual approval'}</strong></span></div>
+    <div className="publication-summary"><span>Verification <strong>{proof?.data.verification_status || 'NOT_VERIFIED'}</strong></span><span>Publication policy <strong>{modeLabel}</strong></span></div>
     {created?.pull_request_url && <a className="button primary" href={created.pull_request_url} target="_blank" rel="noreferrer"><GitPullRequest size={16} />Open {created.draft ? 'draft pull request' : 'pull request'}</a>}
     {release?.merged && <p className="success-message" role="status">The verified commit was fast-forwarded to {run.branch}. Any repository workflows configured for that branch may now run.</p>}
     {release?.merge_blocked && <div className="notice-inline" role="status">{release.merge_blocked}</div>}

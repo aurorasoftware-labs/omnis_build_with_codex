@@ -1,3 +1,7 @@
+# Recorded release CI
+
+[CI run 48463226056](https://github.com/aurorasoftware-labs/omnis_build_with_codex/actions/runs/48463226056) passed for main at `95164d0`. It recorded 98 backend passes, 3 optional emulator skips, a frontend build, API packaging, and actual Python Docker and HTTPS isolation checks. The entries below are earlier milestones. See [TESTING.md](../TESTING.md) for current local checks.
+
 # Actual GitHub verification
 
 Verified December 9, 2026 on source commit `d90dd75e850e35957cae414c3a8016f09f0d99fc`.

@@ -101,7 +101,7 @@ class FirestoreStore:
                 tx.update(quota_ref, {"active": max(0, quota.get("active") - 1)})
         commit(self.db.transaction())
 
-    def approve(self, run_id, plan_hash):
+    def approve(self, run_id, plan_hash, publication_policy=None):
         ref = self.runs.document(run_id)
         @firestore.transactional
         def commit(tx):
@@ -110,7 +110,11 @@ class FirestoreStore:
             repo = ref.collection("artifacts").document("repository").get(transaction=tx)
             if not run or run["state"] != str(State.AWAITING_APPROVAL) or not plan.exists or plan.get("sha256") != plan_hash:
                 raise Conflict("Approval must match the current plan.")
-            tx.create(ref.collection("approvals").document("repair"), {"plan_hash": plan_hash, "repository_hash": repo.get("sha256"), "created_at": now()})
+            approval = {"plan_hash": plan_hash, "repository_hash": repo.get("sha256"), "created_at": now()}
+            if publication_policy is not None:
+                self._artifact(tx, ref, "publication_policy", publication_policy)
+                approval["publication_policy_hash"] = digest(publication_policy)
+            tx.create(ref.collection("approvals").document("repair"), approval)
             chain = self._event(tx, ref, run, State.AWAITING_SANDBOX, "Owner approved exact plan and source snapshot.")
             tx.update(ref, {"state": str(State.AWAITING_SANDBOX), "updated_at": now(), **chain})
         commit(self.db.transaction())

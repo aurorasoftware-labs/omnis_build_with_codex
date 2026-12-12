@@ -1,6 +1,6 @@
 # Docker setup and the production path
 
-OMNIS is currently a local build with real Firebase account authentication and a separate guest demo. Cloud Firestore configuration exists, but server credentials, model access and a working runner still gate the live repair demonstration. A successful build alone does not make the service production ready.
+OMNIS has a public preview using Firebase Auth, Firestore, Render and Daytona. The recorded Python repair passed end to end. Restored polyglot execution, private publication, Google sign-in interaction and operations acceptance are tracked in [project status](../PROJECT_STATUS.md).
 
 ## The Google Cloud service-account page
 
@@ -19,7 +19,7 @@ OMNIS_FIREBASE_CREDENTIALS=.omnis/firebase-service-account.json
 
 On supported production infrastructure, prefer an attached runtime identity over a downloadable key. On Render, use a backend secret file. Validate actual cloud reads/writes and two-user isolation before migrating application data. Existing local SQLite history is preserved; it is not automatically reassigned to a new user.
 
-## Docker on this Dell computer
+## Docker on this Dell computer (historical setup notes)
 
 Observed December 9, 2026: Windows 10 Pro build 19045; Dell Latitude 7420; Docker Desktop installed; WSL and VirtualMachinePlatform components enabled. `wsl --version` returns the older help interface. The Docker server-version check timed out. Windows reports an active hypervisor but its processor virtualization flags are false, so these readings alone do not establish whether firmware virtualization is disabled.
 
@@ -49,11 +49,11 @@ The smoke check uses explicitly manually authored good/bad patches to test the h
 
 ## Demonstration hosting and production hosting
 
-The prepared topology is Cloudflare Pages for the frontend, a FastAPI API using Firebase Auth and Firestore, and a **separate dedicated Linux Docker runner** over authenticated HTTPS. The public API must not expose its Docker socket or execute repository code itself.
+The prepared topology is Cloudflare Pages for the frontend, a FastAPI API using Firebase Auth and Firestore, and isolated Docker on Daytona. A separate Linux HTTPS runner is also supported. The public API must not expose its Docker socket or execute repository code itself.
 
 The checked-in Render blueprint uses a free web service for preview. [Render's free-tier documentation](https://render.com/docs/free) explicitly advises against production use, describes idle spin-down and an ephemeral filesystem. Firestore avoids losing run data, but free API spin-down can still interrupt an in-process worker. An always-on hosting plan or an appropriately operated server is a separate production decision and may require a budget. No paid resources have been activated.
 
-Before public release:
+For continued production acceptance:
 
 1. Configure the backend runtime identity, stable encryption/signing secrets, exact HTTPS frontend origins and API hostnames. Enable secure cookies. Keep emulator configuration out of production.
 2. Provide approved provider access and validate real diagnosis, planning, patch generation and independent review. Account model choices select only from the server's approved catalog; API keys stay server-side.

@@ -82,3 +82,57 @@ main { padding:34px 36px 0; max-width:1680px; margin:0 auto; }.page-heading { ma
 @media(max-width:700px) { .sidebar{width:61px;padding:22px 6px 0}.main-shell{margin-left:61px;width:calc(100% - 61px)}main{padding:22px 14px 0}.topbar{padding:0 14px;height:64px}.mini-avatar{display:none}.breadcrumb>svg:first-child,.breadcrumb>span{display:none}.topbar-right{gap:0}.theme-control{padding:6px}.theme-control select{font-size:11px}.page-heading h1{font-size:27px;letter-spacing:-.8px}.page-heading p{font-size:12px}.stats-grid{gap:10px}.stat{padding:14px}.stat>strong{font-size:25px}.stat:last-child>strong{font-size:20px}.stat small{font-size:10px}.panel{border-radius:12px}.welcome-copy{padding:24px}.welcome h2{font-size:32px}.panel-heading{padding:18px}.report{padding:18px}.configuration-grid{gap:16px}.publication-summary>span{flex-wrap:wrap}.run-name h2{font-size:17px}.tabs{gap:13px;padding:0 12px}.tab{font-size:11px}.auth-page{display:flex;flex-direction:column}.auth-story{padding:35px 25px 28px}.auth-brand{margin-bottom:28px}.auth-brand>span{display:none}.auth-story h1{font-size:33px;letter-spacing:-1px}.auth-story>p{font-size:13px}.auth-story .eyebrow{font-size:8px}.auth-principles,.auth-story>small{display:none}.auth-form-wrap{padding:22px 17px 30px}.auth-form{width:100%;max-width:470px;padding:24px}.auth-form h2{font-size:25px}.auth-theme{top:22px;right:18px}.auth-theme .theme-control{background:#1c3548;border-color:#3b5468;color:#cbe2ed}.auth-theme .theme-control select{color:#e9f5fb}.modal-backdrop{padding:9px}.modal{max-height:calc(100dvh - 18px)}.profile-form,.integration-form{gap:14px} }
 
 .profile-page { max-width:760px; margin:0 auto 32px; }.key-status-list { display:flex; flex-wrap:wrap; gap:8px; margin:16px 0; }.workspace-context { flex:1; overflow:hidden; }.topbar-right { flex-shrink:0; }.profile-form select { width:100%; padding:11px; border:1px solid var(--line); border-radius:8px; background:var(--surface-soft); color:var(--text); }
+.source-search {
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--line);
+}
+
+.source-search .search-box { width: 100%; }
+.source-search input { flex: 1; min-width: 0; }
+.source-search p { margin-top: 8px; font-size: .8125rem; }
+.source-search ul { list-style: none; padding: 0; margin: 6px 0 0; max-height: 180px; overflow: auto; }
+.source-search li { display: grid; justify-items: start; gap: 3px; padding: 7px 0; border-top: 1px solid var(--line); }
+.source-search li :is(button, code) { text-align: left; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.source-search li code { font-size: .75rem; }
+.history-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+  align-items: end;
+  padding: 0 18px 18px;
+}
+.history-filters > label { display: grid; gap: 5px; min-width: 0; font-size: .8125rem; color: var(--muted); }
+.history-filters select, .history-filters input[type="date"] {
+  min-width: 0;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+.history-filters .search-box, .history-filters .search-box input { width: 100%; min-width: 0; }
+.runs-panel .button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.run-recovery > div { min-width: 0; overflow-wrap: anywhere; }
+.run-recovery button { white-space: normal; }
+.verification-heading, .diff-navigation {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.verification-heading { justify-content: space-between; margin-bottom: 14px; }
+.verification-heading h3 { margin: 0; }
+.verification-section, .proof-summary-export {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.verification-section .status-tag, .proof-summary-export label { margin-bottom: 8px; }
+.diff-navigation { padding: 12px 15px; border-block: 1px solid var(--line); font-size: .8125rem; }
+.editor-title > button { flex-shrink: 0; }
+@media (max-width: 700px) {
+  .run-recovery { align-items: flex-start; }
+  .run-recovery > div { flex-basis: calc(100% - 34px); }
+  .editor-title > span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

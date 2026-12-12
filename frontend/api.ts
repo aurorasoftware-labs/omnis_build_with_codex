@@ -1,6 +1,7 @@
 export type RunSummary = {
   id: string; title: string; source: 'fixture' | 'github'; repository: string;
   state: string; created_at: string; updated_at: string; error: string | null;
+  proof_status?: string | null;
 };
 export type SourceFile = {
   path: string; content: string; sha256: string; lines: number; is_test: boolean;
@@ -26,16 +27,18 @@ export type Proof = { proof_id: string; created_at: string; verification_status:
 export type Run = RunSummary & {
   branch: string; description: string; expected: string;
   reproduction_steps: string; logs: string;
+  inspection_mode?: 'automatic' | 'issue';
   events: { id: number; state: string; message: string; created_at: string }[];
   artifacts: {
     automatic_inspection?: Artifact<{ findings: { path: string; line: number; rule: string; message: string; confidence: string }[]; files_inspected: number; eligible_files: number; tree_files: number; partial: boolean; revision: string; limitations: string[]; repair_snapshot_files: string[] }>;  repository?: Artifact<RepositoryIndex>; diagnosis?: Artifact<Diagnosis>; plan?: Artifact<Plan>;
     issue?: Artifact<{ expected_behavior: string; actual_behavior: string; reproduction_steps: string[]; missing_information: string[]; relevant_paths: string[] }>;
+    inspection_request?: Artifact<{ mode: 'automatic' }>;
     patch?: Artifact<Patch>; baseline_tests?: Artifact<TestReport>; tests?: Artifact<TestReport>; security?: Artifact<SecurityReport>;
     review?: Artifact<ReviewReport>; proof?: Artifact<Proof>;
     publication_policy?: Artifact<{ mode: string; repository: string; base_branch: string }>;
     release_pr?: Artifact<{ pull_request_url?: string; draft?: boolean }>;
     release?: Artifact<{ action: string; branch: string; pull_request_url?: string; draft?: boolean; merged?: boolean; merge_blocked?: string }> };
-  approval: { plan_hash: string; repository_hash: string; created_at: string } | null;
+  approval: { plan_hash: string; repository_hash: string; created_at: string; publication_policy_hash?: string | null } | null;
   agents: { id: string; stage: string; status: string; started_at: string; finished_at: string | null }[];
   usage: { stage: string; model: string; input_tokens: number | null; output_tokens: number | null; created_at: string }[];
 };
@@ -45,18 +48,24 @@ export type Capabilities = {
   demo?: boolean; demo_live_models?: boolean;
   mode: string; persistence: string; model_configured: boolean; model_name: string | null;
   sandbox_execution: boolean; supabase_auth: boolean; notice: string;
-  provider: string; runner: { available: boolean; reason?: string; image?: string; provider?: string }; firebase_auth: boolean;
+  provider: string; runner: { available: boolean; reason?: string; image?: string; provider?: string; execution_verified?: boolean }; firebase_auth: boolean;
   independent_review: boolean; repair_pipeline: boolean; github_release_enabled: boolean; github_connected?: boolean;
 };
 
 let tokenProvider: (() => Promise<string | null>) | null = null;
+let cacheGeneration = 0;
 const runCache = new Map<string, { etag: string; data: unknown }>();
-export function clearApiCache() { runCache.clear(); }
-export function setTokenProvider(provider: (() => Promise<string | null>) | null) { tokenProvider = provider; }
+export function clearApiCache() { cacheGeneration++; runCache.clear(); }
+export function setTokenProvider(provider: (() => Promise<string | null>) | null) {
+  tokenProvider = provider;
+  clearApiCache();
+}
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const generation = cacheGeneration;
   const token = tokenProvider ? await tokenProvider() : null;
-  const cached = (!init?.method || init.method === 'GET') ? runCache.get(path) : undefined;
+  const cacheable = (!init?.method || init.method === 'GET') && /^\/runs\/[a-f0-9-]+$/.test(path);
+  const cached = cacheable && generation === cacheGeneration ? runCache.get(path) : undefined;
   const response = await fetch(`/api${path}`, {
     credentials: 'same-origin', ...init, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(cached ? { 'If-None-Match': cached.etag } : {}), ...init?.headers },
   });
@@ -71,7 +80,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const data = await response.json();
   const etag = response.headers.get('etag');
-  if (etag && /^\/runs\/[a-f0-9-]+$/.test(path)) {
+  if (etag && cacheable && generation === cacheGeneration && !init?.signal?.aborted) {
     runCache.set(path, { etag, data });
     if (runCache.size > 20) runCache.delete(runCache.keys().next().value!);
   }

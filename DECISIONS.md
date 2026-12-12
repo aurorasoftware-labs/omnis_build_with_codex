@@ -1,5 +1,11 @@
 # OMNIS decisions
 
+## December 12 — Approval transaction and source exploration
+
+Store optional automatic publication consent in the same transaction as the accepted repair approval. Persist its hash on the approval and require that binding for automatic dispatch, so a failed or competing approval cannot leave usable publication consent. Older approvals without the binding retain manual release.
+
+Search already-captured repair snapshots in the browser, with no new backend query or provider call. Cap the result list at 50 and link automatic findings when the file is available in the captured editor snapshot. Present runner metadata as availability and use individual run evidence for execution claims.
+
 ## December 9 — first verified production repair
 
 Record actual production run 5a232125 as VERIFIED within the eight preserved Python tests and scoped checks. Do not erase the earlier failed Gemini/cloud-startup attempts. The source remained at the owner's public test repo commit 889a2e3; only a private repaired snapshot changed. Both job hosts were deleted before their evidence was accepted. Use Groq as the production default because its live issue/diagnosis/plan/repair/fresh-review route actually succeeded. Retain the requested Gemini 3.8 model setting without claiming its failed live request worked. Keep GitHub publication disabled pending separate exact-proof release approval; test execution authorization does not authorize publishing the repair. Preserve the dedicated check account/session only in ignored local runtime state while evidence is reviewed.
@@ -133,3 +139,11 @@ Automatic publication remains per-run opt-in, bound to owner/repository/base/sou
 ## Owner deferred Flutter — December 10
 
 After public-package setup and runtime cache issues, the owner asked to leave Flutter out. Remove Flutter/Dart tools and advertised execution profiles from this release, stop and delete its exact active build host, and retain only the requested remaining compiler/test profiles. Keep source text/syntax highlighting available without claiming Flutter execution. Finish and push main rather than continuing Flutter setup.
+
+## Release evidence and remaining acceptance — December 10
+
+Publish only the confirmed scope: main 95164d0, live Render deployment, green CI, actual non-Flutter fixture execution and actual public account/Firestore isolation. Treat compiler fixture acceptance separately from autonomous repair and final restored-snapshot execution. Automatic approval review reached its usage limit before the restored-runner check could execute; do not bypass that check or turn the absence of evidence into a production-readiness claim. The owner requested a copy-ready evidence pack in chat. These local documentation updates record final evidence; they do not alter the deployed application source.
+
+## December 12 — Workbench and runner compatibility
+
+Use recorded artifacts for user-facing summaries and keep sensitive source and logs opt-in. Use an API-only SQLite adapter for publication approvals to preserve the configured trusted runner manifest and avoid new cloud runner provisioning.

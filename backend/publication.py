@@ -2,7 +2,7 @@
 from backend.contracts import State
 from backend.evidence_verifier import evaluate
 from backend.integrations import GitHub, release_preview
-from backend.storage import Conflict, now
+from backend.storage import Conflict, digest, now
 
 
 def publication_policy(run, owner_uid, mode):
@@ -55,6 +55,9 @@ async def publish_if_authorized(store, settings, run_id):
     run = store.get(run_id)
     policy = run["artifacts"].get("publication_policy", {}).get("data")
     if not policy or policy.get("mode") == "manual" or run["state"] != State.AWAITING_RELEASE_APPROVAL:
+        return
+    if (run.get("approval") or {}).get("publication_policy_hash") != digest(policy):
+        store.note(run_id, "Automatic publication blocked: the policy was not bound to the accepted approval. Use manual release.")
         return
     expected = publication_policy(run, run["owner_uid"], policy.get("mode"))
     if any(policy.get(key) != expected[key] for key in ("owner_uid", "repository", "base_branch", "plan_hash", "repository_hash")):

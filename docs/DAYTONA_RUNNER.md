@@ -1,6 +1,6 @@
 # Daytona operator deployment
 
-Implemented integration, not live provider verification. The owner supplied screenshots showing **$100 free credits**, $0 paid balance, no card on file and Tier 1 in `eu`. The advertised additional $100 requires connecting a card. Spending remains ₹0; do not add a card, top up or upgrade as part of this setup. Check the wallet's credit expiration and ongoing snapshot-storage charges. No provider credential is stored by this documentation.
+The December 10 release uses the non-Flutter polyglot snapshot. An earlier Python snapshot completed a live repair. Trusted fixture execution passed before the current snapshot was captured, and execution after restoring it remains an open acceptance check. See [recorded results](../TESTING.md). The owner supplied screenshots showing **$100 free credits**, $0 paid balance, no card on file and Tier 1 in `eu`. The advertised additional $100 requires connecting a card. Spending remains ₹0; do not add a card, top up or upgrade as part of this setup. Check the wallet's credit expiration and ongoing snapshot-storage charges. No provider credential is stored by this documentation.
 
 Daytona's terms require an adult account operator. That operator must manage the provider account, credentials and any agreements. Never send the key in chat, commit it, put it in browser code or copy it into the sandbox. OMNIS itself still uses Firebase end-user identity.
 
@@ -8,13 +8,15 @@ Runtime access requires sandbox creation/read/command/file/deletion capabilities
 
 ## Execution boundary
 
-The API uses the official pinned Daytona SDK to create one disposable outer sandbox from a version-matched trusted snapshot. That snapshot holds a Docker daemon, the reviewed OMNIS controller and a prebuilt Python/pytest runner image. Runtime creation requests private access, blocked network, an empty environment/secrets list, a two-minute idle auto-stop, ephemeral deletion and a five-minute hard TTL. Only bounded source JSON and execution limits are uploaded after checking the trusted manifest. Repository code runs in **inner Docker** with the existing nonroot/read-only/no-network/capability/resource restrictions, not directly in the outer shell, API or Dell host.
+The API uses the official pinned Daytona SDK to create one disposable outer sandbox from a version-matched trusted snapshot. That snapshot holds a Docker daemon, the reviewed OMNIS controller and a prebuilt runner image with Python/pytest or the configured polyglot profile. Runtime creation requests private access, blocked network, an empty environment/secrets list, a two-minute idle auto-stop, ephemeral deletion and a five-minute hard TTL. Only bounded source JSON and execution limits are uploaded after checking the trusted manifest. Repository code runs in **inner Docker** with the existing nonroot/read-only/no-network/capability/resource restrictions, not directly in the outer shell, API or Dell host.
 
-Actual SDK operations, provider permissions, snapshot persistence of Docker data and nested cgroup enforcement must pass acceptance on this account. Unsupported Docker nesting or missing controls cause failure; there is no unrestricted subprocess fallback. Snapshot metadata is not execution proof. A provider hard TTL is a requested backstop, not evidence that cleanup succeeded; deletion must be confirmed before a report is accepted. An API outage still requires checking the provider dashboard for orphan resources.
+Check SDK permissions, restored Docker data and nested cgroup enforcement whenever the trusted snapshot changes. Unsupported Docker nesting or missing controls cause failure; there is no unrestricted subprocess fallback. Snapshot metadata is not execution proof. A provider hard TTL is a requested backstop, not evidence that cleanup succeeded; deletion must be confirmed before a report is accepted. An API outage still requires checking the provider dashboard for orphan resources.
 
 ## Prepare the trusted snapshot
 
-Use the reviewed `codex/omnis-platform` source and its pinned dependency lock. The provider-account operator supplies their backend-only `OMNIS_DAYTONA_API_KEY` in the ignored local `.env`; region is `OMNIS_DAYTONA_REGION=eu`. Leave product execution disabled during setup. No Windows Docker engine is needed to provision this cloud snapshot.
+The December 12 SQLite approval change runs in the API-only adapter. The trusted inputs still resolve to the configured `omnis-docker-708f42599edf18e730c9` snapshot.
+
+Use the reviewed release source and its pinned dependency lock. The provider-account operator supplies their backend-only `OMNIS_DAYTONA_API_KEY` in the ignored local `.env`; region is `OMNIS_DAYTONA_REGION=eu`. Leave product execution disabled during setup. No Windows Docker engine is needed to provision this cloud snapshot.
 
 First inspect the exact upload context without contacting Daytona:
 
