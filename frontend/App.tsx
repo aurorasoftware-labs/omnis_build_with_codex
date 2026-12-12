@@ -19,6 +19,7 @@ import InspectionReport from './InspectionReport';
 import SourceSearch from './SourceSearch';
 import RunHistory, { emptyHistoryFilters } from './RunHistory';
 import RunRecovery from './RunRecovery';
+import { approvalTab, liveStageTab } from './demoFlow';
 
 const SourceViewer = lazy(() => import('./SourceViewer'));
 type View = 'workspace' | 'activity' | 'settings' | 'help' | 'profile' | 'keys';
@@ -49,6 +50,8 @@ function Workbench() {
   const capsUpdated = useRef(0);
   const [view, setView] = useState<View>('workspace');
   const [tab, setTab] = useState<Tab>('repository');
+  const [followDemo, setFollowDemo] = useState(true);
+  const approvalArea = useRef<HTMLDivElement>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -156,19 +159,23 @@ function Workbench() {
     setDiffFocus(undefined);
   }
   function select(id: string) {
+    if (id !== selectedRef.current) setTab('repository');
     changeSelection(id);
     setView(current => current === 'activity' ? 'activity' : 'workspace');
-    setTab('repository');
     setError('');
   }
   function inspect(path: string, line?: number) {
     setFilePath(path);
     setLine(line);
-    setTab('repository');
+    browseTab('repository');
   }
   function openDiff(path: string, sourceLine?: number) {
     setDiffFocus({ path, sourceLine });
-    setTab('patch');
+    browseTab('patch');
+  }
+  function browseTab(next: Tab) {
+    if (liveGuest) setFollowDemo(false);
+    setTab(next);
   }
   function openNew(source?: Run) {
     setDuplicateFrom(source);
@@ -191,6 +198,18 @@ function Workbench() {
     } finally { setBusy(false); }
   }
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
+  useEffect(() => {
+    if (liveGuest && followDemo && run?.state) setTab(liveStageTab(run.state));
+  }, [liveGuest, followDemo, run?.id, run?.state]);
+  useEffect(() => {
+    const target = approvalTab(run?.state);
+    if (target && view === 'workspace') setTab(target);
+  }, [run?.id, run?.state, view]);
+  useEffect(() => {
+    if (view === 'workspace' && tab === approvalTab(run?.state)) {
+      approvalArea.current?.scrollIntoView({ block: 'start' });
+    }
+  }, [tab, run?.id, run?.state, view]);
   const displayName = profile?.full_name || auth.user.display_name;
   const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase();
   const index = run?.artifacts.repository?.data;
@@ -226,7 +245,7 @@ function Workbench() {
       </header>
 
       <main>
-        {auth.user.is_demo && <div className="demo-banner" role="status"><div><span className="eyebrow">DEMO WORKSPACE</span><strong>Your own sample investigation</strong><p>Explore real source, architecture and exports. This guest session is isolated from account data and lasts up to two hours. {liveGuest ? 'This session has one fixed checkout investigation. Tests require plan approval and an available runner.' : 'Explore up to three sample investigations. Use Run live demo on the landing page if live runs are available.'}</p></div><button className="button ghost" onClick={() => void signOut()}>Exit demo & sign in</button></div>}
+        {auth.user.is_demo && <div className="demo-banner" role="status"><div><span className="eyebrow">DEMO WORKSPACE</span><strong>Your own sample investigation</strong><p>Explore real source, architecture and exports. This guest session is isolated from account data and lasts up to two hours. {liveGuest ? 'This session repairs one pinned demo snapshot. Review and approve the plan when prompted.' : 'Explore up to three sample investigations. Use Run live demo on the landing page if live runs are available.'}</p></div><button className="button ghost" onClick={() => void signOut()}>Exit demo & sign in</button></div>}
         {notice && <div className="run-outcome-notice" role="status"><span>{notice}</span><button className="icon-button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={15} /></button></div>}
         {(error || connectionError || (run && detailError)) && <div className="error-banner" role="alert"><AlertCircle size={17} /><span>{error || connectionError || detailError}</span><button className="icon-button" aria-label="Dismiss error" onClick={() => { setError(''); setConnectionError(''); if (run) setDetailError(''); }}><X size={16} /></button></div>}
         {view === 'profile' ? <><div className="page-heading"><div><span className="eyebrow">YOUR ACCOUNT</span><h1>My profile.</h1><p>Update your name, organisation and role.</p></div></div><div className="profile-page"><ProfileEditor /></div></> : view === 'keys' ? <><div className="page-heading"><div><span className="eyebrow">YOUR PROVIDERS</span><h1>My AI keys.</h1><p>Private credentials for your investigations.</p></div></div><div className="profile-page"><ModelKeys /></div></> : view === 'settings' ? <Configuration caps={caps} /> : view === 'help' ? <HelpPage /> : view === 'activity' ? <>
@@ -252,16 +271,16 @@ function Workbench() {
             <section className="run-heading panel"><div className="run-icon"><Code2 size={21} /></div><div className="run-name"><div><span className="eyebrow">INVESTIGATION / {run.id.slice(0, 8)}</span><span className="badge">{run.source === 'fixture' ? 'BUNDLED FIXTURE' : 'GITHUB SOURCE'}</span></div><h2>{run.title}</h2><span className="inline subtle"><Github size={13} />{run.repository}<span>·</span><GitBranch size={13} />{run.branch}</span></div><div className="run-actions"><span className={`status-tag ${run.state === 'FAILED' ? 'failed' : ''}`}><span className="tiny-dot" />{friendly(run.state)}</span>{!ENDED.has(run.state) && run.state !== 'RELEASE_PREPARATION' && <button className="button compact ghost" disabled={busy} onClick={() => void action('cancel')}><X size={14} />Cancel</button>}</div></section>
 
             <RunRecovery run={run} caps={caps} guest={Boolean(auth.user.is_demo)} busy={busy} connected={connected && !liveGuest}
-              configure={() => setView('settings')} resume={() => void action('resume')} duplicate={() => openNew(run)} open={setTab} />
+              configure={() => setView('settings')} resume={() => void action('resume')} duplicate={() => openNew(run)} open={browseTab} />
             <Workflow run={run} />
 
-            <section className="investigation-grid"><div className="inspection panel"><div className="tabs" role="tablist" aria-label="Investigation details">{(['repository', 'inspection', 'map', 'diagnosis', 'plan', 'patch', 'verification', 'evidence', 'release'] as Tab[]).map(t => <button role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} key={t} onClick={() => setTab(t)}>{t === 'repository' ? <FolderGit2 size={15} /> : t === 'diagnosis' ? <Search size={15} /> : t === 'plan' ? <Layers3 size={15} /> : <FileJson size={15} />}{TAB_LABELS[t]}</button>)}</div>
+            <section className="investigation-grid"><div className="inspection panel">{liveGuest && <div className="source-metadata"><label><input type="checkbox" checked={followDemo} onChange={event => setFollowDemo(event.target.checked)} /> Follow live stages</label><span>{followDemo ? "Showing the current stage" : "Browsing manually"}</span></div>}<div className="tabs" role="tablist" aria-label="Investigation details">{(['repository', 'inspection', 'map', 'diagnosis', 'plan', 'patch', 'verification', 'evidence', 'release'] as Tab[]).map(t => <button role="tab" aria-selected={tab === t} className={tab === t ? 'tab active' : 'tab'} key={t} onClick={() => browseTab(t)}>{t === 'repository' ? <FolderGit2 size={15} /> : t === 'diagnosis' ? <Search size={15} /> : t === 'plan' ? <Layers3 size={15} /> : <FileJson size={15} />}{TAB_LABELS[t]}</button>)}</div>
               {tab === 'repository' && (index ? <><div className="source-metadata"><span>{index.files.length} files inspected{index.truncated ? ` / ${index.total_tree_files} tree files · partial index` : ''}</span><span>Captured source &middot; read only</span></div><SourceSearch key={run.id} files={index.files} inspect={inspect} /><div className="source-workspace"><div className="file-tree"><div className="file-tree-heading"><ChevronDown size={13} />SOURCE FILES</div>{index.files.map(f => <button key={f.path} className={f.path === file?.path ? 'file active' : 'file'} onClick={() => { setFilePath(f.path); setLine(undefined); }}><FileCode2 size={14} /><span>{f.path}</span>{f.is_test && <span className="test-dot" title="Test source (not executed)" />}</button>)}</div><div className="editor-wrap">{file && <><div className="editor-title"><FileCode2 size={14} /><span>{file.path}</span><span className="subtle">{file.lines} lines</span>{run.artifacts.patch?.data.changes.some(change => change.path === file.path) && <button className="button compact ghost" onClick={() => openDiff(file.path, line)}>View file changes</button>}</div><div className="editor"><Suspense fallback={<div className="editor-loading">Loading source viewer…</div>}><SourceViewer file={file} line={line} /></Suspense></div></>}</div></div><div className="source-footer"><span className="inline"><GitBranch size={12} />{index.revision_kind}</span><code title={index.revision}>{index.revision.length > 35 ? index.revision.slice(0, 35) + '…' : index.revision}</code></div></> : <Empty title="Source indexing pending" text="Source files will appear after the backend finishes reading the repository." />)}
               {tab === 'map' && (index ? <RepositoryMap index={index} inspect={inspect} /> : <Empty title="Indexing pending" text="The architecture map follows actual source inspection." />)}
               {tab === 'diagnosis' && (run.artifacts.diagnosis ? <div className="report"><div className="report-label">AI HYPOTHESIS <span className="badge">{run.artifacts.diagnosis.data.confidence} confidence · not test verified</span></div><h3>Likely root cause</h3><p>{run.artifacts.diagnosis.data.root_cause}</p><h3>Source references</h3>{run.artifacts.diagnosis.data.evidence.map((e, i) => <div className="citation" key={i}><button className="source-link" onClick={() => inspect(e.path, e.line)}><FileCode2 size={14} />{e.path}:{e.line}</button><p>{e.explanation}</p></div>)}<h3>Alternative explanations</h3>{run.artifacts.diagnosis.data.alternatives.length ? <ul>{run.artifacts.diagnosis.data.alternatives.map(a => <li key={a}>{a}</li>)}</ul> : <p>No alternatives were provided by the model.</p>}</div> : <Empty title="No diagnosis generated" text={caps?.model_configured ? 'A source-backed diagnosis will appear when its stage completes.' : 'Configure an AI model to investigate the indexed source. OMNIS does not substitute a scripted diagnosis.'} />)}
               {tab === 'inspection' && <InspectionReport report={run.artifacts.automatic_inspection?.data} inspect={inspect} />}
-              {tab === 'plan' && (run.artifacts.plan ? <div className="report"><div className="report-label">PROPOSED CHANGES · NOT APPLIED</div><h3>Repair plan</h3><p>{run.artifacts.plan.data.summary}</p>{run.artifacts.plan.data.changes.map(c => <div className="citation" key={c.path}><code>{c.path}</code><p>{c.rationale}</p></div>)}<h3>Risks</h3><ul>{run.artifacts.plan.data.risks.map(r => <li key={r}>{r}</li>)}</ul><h3>{run.artifacts.tests ? 'Recorded check plan' : 'Proposed checks'}</h3><ul>{run.artifacts.plan.data.tests.map(t => <li key={t}>{t}</li>)}</ul>{run.state === 'AWAITING_APPROVAL' && <PlanApproval run={run} caps={caps} busy={busy} action={action} />}</div> : <Empty title="No repair plan yet" text="A plan follows a validated diagnosis. Approval is tied to the exact plan hash." />)}
-              {(['patch', 'verification', 'evidence', 'release'] as Tab[]).includes(tab) && <RunResults run={run} mode={tab as 'patch' | 'verification' | 'evidence' | 'release'} caps={caps} busy={busy} action={action} diffFocus={diffFocus} openDiff={openDiff} openSource={inspect} openTab={setTab} />}
+              {tab === 'plan' && (run.artifacts.plan ? <div className="report"><div className="report-label">PROPOSED CHANGES · NOT APPLIED</div><h3>Repair plan</h3><p>{run.artifacts.plan.data.summary}</p>{run.artifacts.plan.data.changes.map(c => <div className="citation" key={c.path}><code>{c.path}</code><p>{c.rationale}</p></div>)}<h3>Risks</h3><ul>{run.artifacts.plan.data.risks.map(r => <li key={r}>{r}</li>)}</ul><h3>{run.artifacts.tests ? 'Recorded check plan' : 'Proposed checks'}</h3><ul>{run.artifacts.plan.data.tests.map(t => <li key={t}>{t}</li>)}</ul>{run.state === 'AWAITING_APPROVAL' && <div ref={approvalArea}><PlanApproval run={run} caps={caps} busy={busy} action={action} /></div>}</div> : <Empty title="No repair plan yet" text="A plan follows a validated diagnosis. Approval is tied to the exact plan hash." />)}
+              {(['patch', 'verification', 'evidence', 'release'] as Tab[]).includes(tab) && <div ref={tab === 'release' ? approvalArea : undefined}><RunResults run={run} mode={tab as 'patch' | 'verification' | 'evidence' | 'release'} caps={caps} busy={busy} action={action} diffFocus={diffFocus} openDiff={openDiff} openSource={inspect} openTab={browseTab} /></div>}
             </div>
             <aside className="run-sidebar"><div className="panel issue-card"><div className="panel-heading"><h2><FileText size={16} />Issue brief</h2></div><div className="issue-body"><span className="eyebrow">ACTUAL BEHAVIOR</span><p>{run.description}</p><span className="eyebrow">EXPECTED BEHAVIOR</span><p>{run.expected}</p><div className="issue-meta"><span>Created</span><span>{time(run.created_at)}</span><span>Inspected files</span><span>{index?.files.length ?? '—'}</span><span>Test files found</span><span>{index?.test_files.length ?? '—'}</span><span>Test execution</span><span>{run.artifacts.tests ? `Exit ${run.artifacts.tests.data.exit_code}` : run.artifacts.baseline_tests ? 'Baseline recorded' : 'Not run'}</span></div></div></div><div className="panel events-card"><div className="panel-heading"><h2><Terminal size={16} />Live activity</h2><span className="badge">{run.events.length}</span></div><EventLog run={run} compact /></div></aside></section>
           </>}

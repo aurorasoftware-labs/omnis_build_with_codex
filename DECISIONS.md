@@ -1,5 +1,9 @@
 # OMNIS decisions
 
+## December 12 - Public demo fixture and capacity
+
+Ship the live invoice fixture with the application so each guest starts from the same six defects, without waiting for a separate repository publication. Capture its content hash for proof and retain exact matching for the older fixed GitHub requests. Configure a single authenticated owner UID for resetting the shared admission count. Apply the reset atomically to the expected count and retain investigation history.
+
 ## December 12 — Approval transaction and source exploration
 
 Store optional automatic publication consent in the same transaction as the accepted repair approval. Persist its hash on the approval and require that binding for automatic dispatch, so a failed or competing approval cannot leave usable publication consent. Older approvals without the binding retain manual release.
@@ -153,3 +157,7 @@ Use recorded artifacts for user-facing summaries and keep sensitive source and l
 Allow public access without an account or invitation. The recorded walkthrough publishes a limited excerpt of the verified Python run. Live access uses one fixed guest investigation and a shared persistent quota. A reserved slot counts even if a later stage fails. The owner selected five slots with no expiry, reuse of the existing Render credentials, and a WhatsApp request link after exhaustion. Plan approval still gates test execution.
 
 Offer Groq, Gemini and OpenRouter when their existing Render credentials are configured. Bind the selection to the signed guest identity and the recorded model routing. All three draws use the same five-slot quota. Use Groq as the default.
+
+Use the existing public defective invoice repository at its verified commit for new live demos. Existing bundled demo sessions can still finish. Follow meaningful workflow stages automatically for live guests, preserving explicit plan approval and manual navigation. The guest release exports evidence and the patch without pushing repository changes.
+
+Use a separate branch for the multi-file invoice fixture. Keep the previous pinned revision available for existing sessions. Quota resets require the configured signed-in owner UID and compare the displayed counter within the storage transaction.

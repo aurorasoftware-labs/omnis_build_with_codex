@@ -10,7 +10,7 @@ The previous “no automatic merge” statement below is superseded by explicit 
 
 # OMNIS architecture
 
-The public recording is a static allowlisted excerpt of the verified December 9 proof. Live demo admission issues a signed, reserved guest identity after a persistent Firestore or SQLite quota reservation. That identity can run only the exact checkout fixture through the existing approval and isolation workflow. Dedicated demo model routing is confined to that fixture during the configured expiry window.
+The public recording is a static allowlisted excerpt of the verified December 9 proof. Live demo admission issues a signed, reserved guest identity after a persistent Firestore or SQLite quota reservation. New live runs use the bundled six-module invoice fixture through the existing approval and isolation workflow. The source artifact records its content hash. The previously accepted fixed demos remain recognized for in-flight runs, and dedicated demo model routing is confined to exact demo requests during the configured expiry window.
 
 The verification dashboard, recovery panel and source-to-diff navigation use existing artifacts. History reads recorded proof status on demand through a SQLite projection or a Firestore batch. The owner-only compact HTML export recomputes evidence status and includes captured source and raw logs only when selected. The API-only SQLite publication extension leaves the trusted runner inputs at the deployed manifest.
 

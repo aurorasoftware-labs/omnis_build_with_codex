@@ -1,3 +1,16 @@
+# Six-module invoice demo verification - December 12, 2026
+
+- Approval navigation recognizes both plan and release checkpoints independently of guest stage following. `npm.cmd test` passed all 5 frontend cases after that change, and the production build succeeded.
+- `.\.venv\Scripts\python.exe -m pytest backend/tests -o addopts= -q`: 110 passed, 3 optional emulator skips. Public demo integration checks used the actual bundled source snapshot and a model double to exercise all six paths through plan approval. They made no GitHub or provider requests.
+- `npm.cmd test`: 4 passed. `npm.cmd run build`: passed with the existing Vite warnings. `git diff --check`: passed.
+- `docker version --format '{{.Server.Version}}'` could not reach the local Docker engine. The fixture's 18 pytest cases and a real model-generated six-file repair still need an isolated run.
+
+# Public demo update verification - December 12, 2026
+
+- `.\.venv\Scripts\python.exe -m pytest backend/tests -q` passed with three optional emulator skips after correcting the demo test's signup assertion. The final focused run of `backend/tests/test_demo.py` passed all 15 tests, including granting a fresh live-demo slot after the owner resets the count. The tests used local SQLite and mocked provider and runner availability.
+- `npm.cmd test` passed four tests. `npm.cmd run build` passed with existing Vite warnings.
+- `git bundle list-heads .omnis/multi-file-demo.bundle` confirmed the pinned fixture revision. The bundle is incremental and a standalone clone requires the previous fixture commit. GitHub resolved the previous commit and returned 422 for the new pin. `docker version --format '{{.Server.Version}}'` could not reach the local engine. No live multi-file model repair was executed.
+
 # Workbench update verification — December 12, 2026
 
 - `npm run build` passed TypeScript and Vite. Existing chunk-size and compiler-directive warnings remain.
@@ -299,6 +312,7 @@ Prepared non-secret production runner fields in render.yaml and ignored .omnis/r
 # Public submission demo checks — December 12, 2026
 
 - Provider-picker verification returned 108 backend passes, 3 optional emulator skips and 3 frontend passes. The production build succeeded. HTTP policy tests exercised each provider selection, preserved plan approval and verified that switching providers cannot add quota. These checks used doubles and made no external model requests.
+- After deploy `dep-dcejent9el5s73avbcjg` reached live, the public page showed Groq, Gemini and OpenRouter in the picker, with Groq selected by default. Browser verification did not reserve a live run.
 
 - The follow-up local suite returned 106 backend passes, 3 optional emulator skips and 3 frontend passes. Coverage includes Groq, Gemini and OpenRouter credential scoping; the persisted quota; optional expiry; and the exhausted response with a WhatsApp request link. Policy tests made no model or runner calls.
 - An initial release transfer truncated the backend entry file, so Render kept the previous deployment active. The corrected GitHub tree matched the intact local Git tree. Render deploy `dep-dcej8hff3r2c73ctrmcg` reached live, and the public sign-in-free **Run live demo** button appeared. This check preserved all public run slots.

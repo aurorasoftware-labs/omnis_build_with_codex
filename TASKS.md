@@ -1,4 +1,8 @@
 - [x] Add verification comparison, investigation recovery and duplication, history filters, source/diff links and compact proof export.
+- [x] Verify the signed-in owner quota reset through the local API.
+- [x] Bundle the six-module invoice fixture with the application and route new live demo sessions to it.
+- [ ] Configure the owner UID and deploy the matching public-demo update.
+- [ ] Capture a live multi-file repair with the original tests preserved and restricted-runner evidence.
 
 # December 12 audit
 
@@ -76,4 +80,9 @@ Authoritative dates and scope: PROJECT_PLAN.md. Checked implementation items do 
 - [x] Check two actual cloud users through the running API for source persistence, preferences, export integrity and cross-owner denial.
 - [x] Implement the public recorded repair and bounded live guest path.
 - [x] Publish and verify the public recorded repair and source-only guest demo.
-- [ ] Enable and verify public live execution with an approved demo credential and budget.
+- [x] Enable the five-run public demo with the existing Render credential. Verify the public launch button.
+- [ ] Capture a full public live run after a visitor reserves a slot and approves the plan.
+- [x] Implement guided guest navigation and pinned GitHub demo source.
+- [x] Prepare a multi-file invoice fixture and implement owner quota reset.
+- [ ] Publish the multi-file demo branch before releasing the matching app revision.
+- [ ] Set the owner account UID in Render and verify reset with that authenticated account.

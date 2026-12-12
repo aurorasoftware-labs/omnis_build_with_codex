@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import inspect
+from pydantic import SecretStr
 
 from backend.config import Settings
 from backend.contracts import ACTIVE_STATES, Diagnosis, NormalizedIssue, Plan, Repair, Review, State
@@ -10,10 +11,11 @@ from backend.patching import prepare_patch, repaired_files
 from backend.proof import build_proof
 from backend.sandbox import configured_runner, RunnerUnavailable
 from backend.security import inspect_changes
+from backend.invoice_demo_fixture import INVOICE_FIXTURE_BRANCH, invoice_fixture_index
 from backend.repository import fixture_index, github_index, safe_path
 from backend.storage import Conflict, Store
 from backend.model_settings import effective_settings, resolved_choice
-from backend.public_demo import LIVE_PREFIX, PublicDemo, is_sample
+from backend.public_demo import DEMO_REPOSITORY, TWO_FILE_DEMO_REVISION, LIVE_PREFIX, PublicDemo, is_demo_sample
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +70,7 @@ class Worker:
             if not self.custom_provider:
                 run = self.store.get(run_id)
                 selected = effective_settings(self.public_demo.model_settings(
-                    self.store, self.settings, run["owner_uid"], fixed_fixture=is_sample(run)),
+                    self.store, self.settings, run["owner_uid"], fixed_fixture=is_demo_sample(run)),
                     run["artifacts"].get("model_routing", {}).get("data") or {})
                 provider = RouterProvider(selected)
             else:
@@ -119,7 +121,7 @@ class Worker:
             return
         if not self.custom_provider:
             if run["owner_uid"].startswith(LIVE_PREFIX) and run["state"] != State.CREATED and not (
-                self.public_demo.permits(self.settings, run["owner_uid"]) and is_sample(run)
+                self.public_demo.permits(self.settings, run["owner_uid"]) and is_demo_sample(run)
             ):
                 message = "The public live demo expired or was disabled before the next stage."
                 self.store.transition(run_id, State(run["state"]), State.FAILED, message, error=message)
@@ -128,7 +130,7 @@ class Worker:
             choice = run["artifacts"].get("model_routing", {}).get("data") or self.store.preferences(run["owner_uid"]).get("model_routing") or {}
             has_explicit_choice = bool(choice)
             try:
-                base = self.public_demo.model_settings(self.store, self.settings, run["owner_uid"], fixed_fixture=is_sample(run))
+                base = self.public_demo.model_settings(self.store, self.settings, run["owner_uid"], fixed_fixture=is_demo_sample(run))
                 if "model_routing" not in run["artifacts"]:
                     choice = resolved_choice(base, choice)
                 selected = effective_settings(base, choice)
@@ -156,9 +158,9 @@ class Worker:
             if run["state"] == State.CREATED:
                 self.store.transition(run_id, State.CREATED, State.REPOSITORY_ANALYSIS,
                                       "Reading source text and extracting Python symbols. Repository code is not executed.")
-                index = await self.action_stage(run_id, "repository", lambda: fixture_index() if run["source"] == "fixture" else self.index_github(run))
+                index = await self.action_stage(run_id, "repository", lambda: self.load_repository(run))
                 guest_paused = run["owner_uid"].startswith("demo-") and not (
-                    self.public_demo.permits(self.settings, run["owner_uid"]) and is_sample(run)
+                    self.public_demo.permits(self.settings, run["owner_uid"]) and is_demo_sample(run)
                 )
                 next_state = State.ISSUE_ANALYSIS if self.settings.model_ready and not guest_paused else State.AWAITING_CONFIGURATION
                 message = f"Indexed {len(index['files'])} files and {sum(len(f['symbols']) for f in index['files'])} symbols. "
@@ -220,9 +222,31 @@ class Worker:
                 proof["concerns"].append(run["error"] or "Workflow failed before full verification.")
             self.store.artifact(run_id, "proof", proof)
 
+    async def load_repository(self, run):
+        live_guest = run["owner_uid"].startswith(LIVE_PREFIX)
+        if live_guest and not is_demo_sample(run):
+            raise ValueError("The live demo requires the approved invoice fixture.")
+        if run["source"] == "fixture":
+            if live_guest and run["branch"] == INVOICE_FIXTURE_BRANCH:
+                return invoice_fixture_index()
+            return fixture_index()
+        if not live_guest:
+            return await self.index_github(run)
+        public_settings = self.settings.model_copy(update={"github_token": SecretStr("")})
+        revision = run["branch"]
+        index = await github_index(DEMO_REPOSITORY, revision, public_settings)
+        source_files = {"pricing.py"}
+        test_files = {"test_pricing.py"}
+        if revision == TWO_FILE_DEMO_REVISION:
+            source_files.update(("line_items.py", "discounts.py"))
+            test_files.update(("test_line_items.py", "test_discounts.py"))
+        if (index.get("revision") != revision or index.get("truncated") or not test_files.issubset(index["test_files"])
+                or not source_files.issubset(file["path"] for file in index["files"])):
+            raise ValueError("The pinned live-demo snapshot or its original pricing tests could not be captured.")
+        return index
+
     async def index_github(self, run):
         from backend.integrations import GitHub
-        from pydantic import SecretStr
         from backend.inspection import inspect_github
         index, report = await inspect_github(GitHub(self.store, self.settings), run)
         self.store.artifact(run['id'], 'automatic_inspection', report)

@@ -25,7 +25,8 @@ from backend.model_settings import ModelChoice, model_catalog, effective_setting
 from backend.readiness import require_safe_production
 from backend.proof import html_report
 from backend.proof_summary import proof_summary_html
-from backend.public_demo import LIVE_PREFIX, DemoLimitReached, DemoProvider, PublicDemo, is_sample, sample_request
+from backend.public_demo import (LIVE_PREFIX, DemoLimitReached, DemoProvider, PublicDemo,
+                                 is_demo_sample, live_sample_request, sample_request)
 from backend.run_history import proof_statuses
 from backend.sandbox import configured_runner
 from backend.storage import Conflict
@@ -45,6 +46,9 @@ class InvestigationInput(RunInput):
 
 class ModelKeyInput(BaseModel):
     key: SecretStr = Field(min_length=10, max_length=1000)
+
+class DemoQuotaReset(BaseModel):
+    expected_used: int = Field(ge=0)
 
 
 class PublicationInput(ReleaseInput):
@@ -187,7 +191,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
                 await run_in_threadpool(public_demo.reserve, store, settings, selected)
             except DemoLimitReached as exc:
                 return JSONResponse({"detail": str(exc), "demo_limit_reached": True, "demo_reset_url": public_demo.reset_url}, status_code=429)
-        await run_in_threadpool(store.create, sample_request(), principal.uid)
+        await run_in_threadpool(store.create, live_sample_request() if live else sample_request(), principal.uid)
         response = JSONResponse(asdict(principal))
         response.set_cookie("omnis_demo", cookie, max_age=lifetime, httponly=True,
                             samesite="strict", secure=settings.secure_cookies, path="/")
@@ -264,7 +268,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     def create_run(body: InvestigationInput, principal: Principal = Depends(authenticated)):
         if principal.is_demo:
             if principal.uid.startswith(LIVE_PREFIX):
-                raise HTTPException(403, "Live guest sessions have one fixed checkout investigation.")
+                raise HTTPException(403, "Live guest sessions have one fixed invoice investigation.")
             if body.source != "fixture":
                 raise HTTPException(403, "Demo access supports the bundled sample only. Sign in to connect repositories.")
             if len(store.list(principal.uid)) >= 3:
@@ -301,11 +305,11 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs/{run_id}/resume")
     async def resume(run_id: str, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
-        if principal.is_demo and not (public_demo.permits(settings, principal.uid) and is_sample(run)):
+        if principal.is_demo and not (public_demo.permits(settings, principal.uid) and is_demo_sample(run)):
             raise Conflict("This guest investigation can only explore recorded source.")
         if run["state"] == State.AWAITING_CONFIGURATION:
             choice = run["artifacts"].get("model_routing", {}).get("data") or store.preferences(principal.uid).get("model_routing") or {}
-            if not effective_settings(public_demo.model_settings(store, settings, principal.uid, fixed_fixture=is_sample(run)), choice).model_ready:
+            if not effective_settings(public_demo.model_settings(store, settings, principal.uid, fixed_fixture=is_demo_sample(run)), choice).model_ready:
                 raise Conflict("Add your own provider key in My AI keys and select that provider in Configuration.")
             store.transition(run_id, State.AWAITING_CONFIGURATION, State.ISSUE_ANALYSIS, "Model configuration available; investigation queued.")
         elif run["state"] == State.AWAITING_SANDBOX:
@@ -320,7 +324,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     @app.post("/api/runs/{run_id}/approve")
     async def approve(run_id: str, body: PlanApprovalInput, principal: Principal = Depends(authenticated)):
         run = find(run_id, principal)
-        if principal.is_demo and not (public_demo.permits(settings, principal.uid) and is_sample(run)):
+        if principal.is_demo and not (public_demo.permits(settings, principal.uid) and is_demo_sample(run)):
             raise Conflict("Only the available fixed live demo can execute a guest repair.")
         if run["state"] != State.AWAITING_APPROVAL or run["artifacts"].get("plan", {}).get("sha256") != body.plan_hash:
             raise Conflict("Approval must match the current plan and approval checkpoint.")
@@ -388,7 +392,20 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     def profile(principal: Principal = Depends(authenticated)):
         saved = store.preferences(principal.uid).get("profile", {})
         return {"full_name": principal.display_name, "organization_name": "", "role": "", **saved,
-                "email": principal.email, "uid": principal.uid}
+                "email": principal.email, "uid": principal.uid, "can_manage_demo_quota": public_demo.can_manage(principal)}
+
+    @app.get("/api/demo/quota")
+    def get_demo_quota(principal: Principal = Depends(authenticated)):
+        if not public_demo.can_manage(principal):
+            raise HTTPException(403, "Only the configured demo owner can manage the quota.")
+        return {"used": public_demo.used(store), "limit": public_demo.total_runs}
+
+    @app.post("/api/demo/quota/reset")
+    def reset_demo_quota(body: DemoQuotaReset, principal: Principal = Depends(authenticated)):
+        if not public_demo.can_manage(principal):
+            raise HTTPException(403, "Only the configured demo owner can manage the quota.")
+        public_demo.reset(store, body.expected_used)
+        return {"used": public_demo.used(store), "limit": public_demo.total_runs}
 
     @app.put("/api/profile")
     def save_profile(body: ProfileInput, principal: Principal = Depends(authenticated)):
@@ -396,7 +413,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
             raise HTTPException(403, "Sign in to save a profile. Guest sessions do not store organisation details.")
         data = {**body.model_dump(), "email": principal.email, "updated_at": time.time()}
         store.preferences(principal.uid, {"profile": data})
-        return {**data, "uid": principal.uid}
+        return {**data, "uid": principal.uid, "can_manage_demo_quota": public_demo.can_manage(principal)}
 
     @app.get("/api/github/connection")
     def connection(principal: Principal = Depends(authenticated)):

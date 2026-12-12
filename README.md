@@ -91,7 +91,11 @@ Render Free can sleep when idle. Daytona free credits are finite. No always-on r
 
 `/recorded-demo.html` shows an allowlisted excerpt of the recorded, offline-verified Python repair. It is public and requires no credentials. The landing page also offers source exploration in an isolated guest workspace.
 
-The optional public live button runs one fixed checkout investigation per guest session. Guests can select any configured Render provider from Groq, Gemini and OpenRouter. OpenRouter uses a free model. `OMNIS_PUBLIC_DEMO_PROVIDER` sets the default choice. The positive `OMNIS_PUBLIC_DEMO_TOTAL_RUNS` cap is shared across providers and persists through restarts. `OMNIS_PUBLIC_DEMO_EXPIRES_AT` is optional and accepts a timezone-aware timestamp. Tests require an approved plan and the restricted runner.
+The public live demo reads the intentionally defective invoice calculator in `aurorasoftware-labs/test`. The multi-file update pins `9f880e8`, where line-item subtotals and percentage discounts each contain a separate defect. Publish that commit on the demonstration branch before deploying the app update. The demo follows the current stage and pauses at plan approval. Patches run against isolated snapshots, so every judge starts from the same defective revision.
+
+To manage the shared quota, set `OMNIS_PUBLIC_DEMO_ADMIN_UID` in Render to the owner account identifier displayed under **My profile → Account identifier**. After deployment that owner can open **My profile → Public demo quota → Reset demo limit**. A reset restores the configured allocation and keeps existing investigations and proof available.
+
+Guests can select a configured Render provider from Groq, Gemini and OpenRouter. OpenRouter uses a free model. `OMNIS_PUBLIC_DEMO_PROVIDER` sets the default choice. The positive `OMNIS_PUBLIC_DEMO_TOTAL_RUNS` cap is shared across providers and persists through restarts. `OMNIS_PUBLIC_DEMO_EXPIRES_AT` is optional and accepts a timezone-aware timestamp.
 
 The December 12 workbench update adds source search, investigation filters and recovery, before/after verification, and a compact proof summary. Automatic publication consent binds to the accepted approval. See [TESTING.md](TESTING.md) for verification results.
 

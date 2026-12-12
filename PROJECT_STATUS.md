@@ -1,6 +1,8 @@
 # Workbench update — December 12, 2026
 
-- The public live demo offers a picker for configured Groq, Gemini and OpenRouter credentials. The choice stays fixed for the run. The same five shared slots and WhatsApp request flow apply.
+- The local public-demo update uses a bundled invoice fixture with six defective production modules and a preserved pytest suite. Its content hash is captured at ingestion. The signed-in owner quota reset is implemented locally. Production activation and an actual multi-file model repair remain unverified.
+
+- The public live demo offers a picker for configured Groq, Gemini and OpenRouter credentials. Commit `1cc5b42e79fe6035c47d5df22c4e73de8d26e9f6` reached live in Render deploy `dep-dcejent9el5s73avbcjg`. The public picker showed all three choices with Groq selected by default. The same five shared slots and WhatsApp request flow apply.
 
 - The public live path uses the existing Groq credential in Render, with five shared live runs, no expiry, and a WhatsApp request link when the quota is exhausted. Release `d6db99050c24a2daea210004840644e26feea164` reached live in Render deploy `dep-dcej8hff3r2c73ctrmcg`. The public launch button was verified without reserving a run. The contact is configured at runtime.
 - The recorded repair and source-only Firestore demo first went live on commit `d64db5f3bd07544e9c092975e53690a38fb0d72f` and passed a public browser check.

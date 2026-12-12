@@ -9,11 +9,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.account_keys import account_settings
 from backend.contracts import RunInput
+from backend.invoice_demo_fixture import INVOICE_FIXTURE_BRANCH, INVOICE_REPOSITORY
 from backend.storage import Conflict, Store
 
 LIVE_PREFIX = "demo-live-"
 DemoProvider = Literal["groq", "gemini", "openrouter"]
 DEMO_PROVIDERS = ("groq", "gemini", "openrouter")
+DEMO_REPOSITORY = "aurorasoftware-labs/test"
+PREVIOUS_DEMO_REVISION = "889a2e3598713f044d9b51e3c6931d604f14b489"
+TWO_FILE_DEMO_REVISION = "9f880e86b28713ab0ee20baead01c0d12c76ba04"
 
 
 class DemoLimitReached(Conflict):
@@ -26,6 +30,7 @@ class PublicDemo(BaseSettings):
     total_runs: int = Field(default=0, ge=0, le=30)
     expires_at: AwareDatetime | None = None
     whatsapp: str = Field(default="", pattern=r"^(?:[1-9][0-9]{7,14})?$")
+    admin_uid: str = Field(default="", max_length=128)
 
     @property
     def reset_url(self):
@@ -52,15 +57,51 @@ class PublicDemo(BaseSettings):
     def permits(self, base, uid):
         return uid.startswith(LIVE_PREFIX) and self.enabled(base, self.provider_for(uid))
 
-    def exhausted(self, store):
+    def can_manage(self, principal):
+        return bool(self.admin_uid and not principal.is_demo and principal.uid == self.admin_uid)
+
+    @staticmethod
+    def sqlite_used(db):
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='public_demo_quota'").fetchone():
+            return 0
+        row = db.execute("SELECT used FROM public_demo_quota WHERE id = 1").fetchone()
+        return row["used"] if row else 0
+
+    def used(self, store):
         if isinstance(store, Store):
             with store.connect() as db:
-                if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='public_demo_quota'").fetchone():
-                    return False
-                row = db.execute("SELECT used FROM public_demo_quota WHERE id = 1").fetchone()
-                return bool(row and row["used"] >= self.total_runs)
+                return self.sqlite_used(db)
         snapshot = store.db.collection("demo_quotas").document("public-checkout").get()
-        return snapshot.exists and snapshot.get("used") >= self.total_runs
+        return snapshot.get("used") if snapshot.exists else 0
+
+    def exhausted(self, store):
+        return self.used(store) >= self.total_runs
+
+    def reset(self, store, expected_used):
+        def require_current(used):
+            if used != expected_used:
+                raise Conflict("The demo quota changed. Refresh the count before resetting.")
+
+        if isinstance(store, Store):
+            with store.connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                used = self.sqlite_used(db)
+                require_current(used)
+                if used:
+                    db.execute("UPDATE public_demo_quota SET used = 0 WHERE id = 1")
+            return
+
+        ref = store.db.collection("demo_quotas").document("public-checkout")
+
+        @firestore.transactional
+        def reset_slot_count(transaction):
+            snapshot = ref.get(transaction=transaction)
+            used = snapshot.get("used") if snapshot.exists else 0
+            require_current(used)
+            if used:
+                transaction.set(ref, {"used": 0})
+
+        reset_slot_count(store.db.transaction())
 
     def reserve(self, store, base, provider=None):
         if not self.enabled(base, provider):
@@ -109,5 +150,39 @@ def sample_request():
     ).model_dump()
 
 
-def is_sample(run):
-    return all(run.get(key, "") == value for key, value in sample_request().items())
+def live_sample_request(revision=INVOICE_FIXTURE_BRANCH):
+    if revision == INVOICE_FIXTURE_BRANCH:
+        return RunInput(
+            source="fixture", repository=INVOICE_REPOSITORY, branch=INVOICE_FIXTURE_BRANCH,
+            title="Demo: six defects in an itemized invoice",
+            description="The invoice total and itemization are wrong for a mixed local order. "
+                        "The failures span unit prices, quantities, coupons, delivery, tax and invoice reconciliation.",
+            expected="Two kits at 19.995 each and a 15.00 exempt, coupon-ineligible digital voucher with a 10% local coupon "
+                     "produce a 55.00 subtotal, 4.00 discount, 7.50 delivery, 3.48 tax and a total of 61.98.",
+            reproduction_steps="Run the original test_invoice_pipeline.py cases in isolation after plan approval. "
+                               "Trace build_invoice across the six modules and preserve the unit and integration tests.",
+        ).model_dump()
+    if revision == PREVIOUS_DEMO_REVISION:
+        return RunInput(
+            source="github", repository=DEMO_REPOSITORY, branch=revision,
+            title="Demo: invoice discount uses a fixed amount",
+            description="The invoice calculator subtracts the percentage value as a flat amount instead of applying it to the subtotal.",
+            expected="A 200.00 subtotal with a 10% discount returns 180.00. Preserve the original pricing tests.",
+            reproduction_steps="Inspect pricing.py and the existing test_pricing.py cases. Approve the plan before isolated execution.",
+        ).model_dump()
+    return RunInput(
+        source="github", repository=DEMO_REPOSITORY, branch=TWO_FILE_DEMO_REVISION,
+        title="Demo: invoice totals diverge across the pricing pipeline",
+        description="An invoice with one unit at 120.00 and two at 40.00 returns 150.00 after a 10% discount. Empty invoices can also become negative.",
+        expected="The subtotal is 200.00 and the discounted amount is 180.00. Empty invoices stay zero and invalid discounts remain rejected.",
+        reproduction_steps="Trace pricing.py into line_items.py and discounts.py. Preserve the integration and module tests. Approve before execution.",
+    ).model_dump()
+
+
+def is_demo_sample(run):
+    # Preserve access to in-flight sessions created by the previous release.
+    if run.get("branch") in (INVOICE_FIXTURE_BRANCH, PREVIOUS_DEMO_REVISION, TWO_FILE_DEMO_REVISION):
+        expected = live_sample_request(run["branch"])
+    else:
+        expected = sample_request()
+    return all(run.get(key, "") == value for key, value in expected.items())

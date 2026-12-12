@@ -7,7 +7,7 @@
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test frontend/api.test.mjs frontend/sourceSearch.test.mjs"
+    "test": "node --test frontend/api.test.mjs frontend/sourceSearch.test.mjs frontend/demoFlow.test.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "4.7.0",

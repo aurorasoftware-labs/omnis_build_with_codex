@@ -34,7 +34,8 @@ Release requires recomputed verified evidence, an awaiting-release state and the
 ## Additional access and evidence endpoints
 
 - `POST /api/auth/demo`: create a signed guest session and queue its real bundled sample. No account credential is required; the auth rate limit applies. Guest AI is disabled by default.
-- `POST /api/auth/demo?live=true&provider=groq`: reserve a slot from the shared quota and create a signed live guest session for fixed bundled input. Use `demo_live_providers` from `/api/auth/config` to list eligible Groq, Gemini and OpenRouter choices. The signed guest session pins the selected provider for the run. Admission requires that provider's Render credential, an available runner and a valid expiry window if configured.
+- `POST /api/auth/demo?live=true&provider=groq`: reserve a slot from the shared quota and create a signed guest session for the bundled invoice demo. The API accepts the provider from `demo_live_providers` and binds it to the session. Guests can approve isolated execution and prepare a downloadable release.
+- `GET /api/demo/quota` and `POST /api/demo/quota/reset`: signed-in owner-only controls, configured by `OMNIS_PUBLIC_DEMO_ADMIN_UID`. Reset requires the previously read `expected_used` value and returns 409 if the counter changed. Guests and other signed-in accounts cannot operate these routes.
 - `POST /api/auth/logout-demo`: clear only the guest cookie after normal sign-in. Normal logout clears both cookie types.
 - `GET /api/model-options`: authenticated, non-secret provider/model catalog. Keys are never returned.
 - `PUT /api/preferences`: merges supplied known fields, including validated model_routing choices; changing notification preferences preserves model choices. Guests cannot save model routing.
