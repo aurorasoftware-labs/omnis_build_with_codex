@@ -29,11 +29,20 @@ failed or is incomplete, do not approve. You cannot execute code yourself.
 """
 
 
+class ProviderResponseError(ValueError):
+    def __init__(self, provider: str, status_code: int):
+        self.status_code = status_code
+        super().__init__(f"{provider} request failed (HTTP {status_code}). Check key, quota and schema support.")
+
+
 class RouterProvider:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, cloudflare=None):
         self.settings = settings
+        self.cloudflare = cloudflare
 
     def selection(self, stage: str):
+        if self.cloudflare is not None:
+            return "cloudflare", *self.cloudflare.selection()
         s = self.settings
         provider = s.reviewer_provider if stage == "review" and s.reviewer_provider else s.provider
         override = s.reviewer_model if stage == "review" else ""
@@ -73,6 +82,8 @@ class RouterProvider:
                     "response_format": {"type": "json_schema", "json_schema": {"name": schema.__name__, "strict": True, "schema": schema.model_json_schema()}}}
             if provider == "openrouter":
                 body["provider"] = {"require_parameters": True}
+            if provider == "cloudflare":
+                body["options"] = {"rejectIfBusy": True}
         attempts = max(1, min(self.settings.model_attempts, 3))
         async with httpx.AsyncClient(timeout=65, follow_redirects=False) as client:
             for attempt in range(attempts):
@@ -86,7 +97,7 @@ class RouterProvider:
                         await asyncio.sleep(min(2 ** attempt, 4))
                         continue
                     if response.status_code != 200:
-                        raise ValueError(f"{provider} request failed (HTTP {response.status_code}). Check key, quota and schema support.")
+                        raise ProviderResponseError(provider, response.status_code)
                     result = json.loads(raw)
                     break
         if provider == "gemini":

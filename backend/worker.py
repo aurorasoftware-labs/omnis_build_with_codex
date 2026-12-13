@@ -1,12 +1,13 @@
 import asyncio
 import logging
 import inspect
+import httpx
 from pydantic import SecretStr
 
 from backend.config import Settings
 from backend.contracts import ACTIVE_STATES, Diagnosis, NormalizedIssue, Plan, Repair, Review, State
 from backend.models import ModelProvider
-from backend.router import RouterProvider
+from backend.router import ProviderResponseError, RouterProvider
 from backend.patching import prepare_patch, repaired_files
 from backend.proof import build_proof
 from backend.sandbox import configured_runner, RunnerUnavailable
@@ -15,7 +16,7 @@ from backend.invoice_demo_fixture import INVOICE_FIXTURE_BRANCH, invoice_fixture
 from backend.repository import fixture_index, github_index, safe_path
 from backend.storage import Conflict, Store
 from backend.model_settings import effective_settings, resolved_choice
-from backend.public_demo import DEMO_REPOSITORY, TWO_FILE_DEMO_REVISION, LIVE_PREFIX, PublicDemo, is_demo_sample
+from backend.public_demo import AUTO_DEMO_PREFIX, DEMO_REPOSITORY, TWO_FILE_DEMO_REVISION, LIVE_PREFIX, PublicDemo, is_demo_sample
 
 logger = logging.getLogger(__name__)
 
@@ -69,13 +70,15 @@ class Worker:
         try:
             if not self.custom_provider:
                 run = self.store.get(run_id)
-                selected = effective_settings(self.public_demo.model_settings(
-                    self.store, self.settings, run["owner_uid"], fixed_fixture=is_demo_sample(run)),
-                    run["artifacts"].get("model_routing", {}).get("data") or {})
-                provider = RouterProvider(selected)
+                if run["owner_uid"].startswith(AUTO_DEMO_PREFIX):
+                    output, usage = await self.demo_model_stage(run, stage, context, schema)
+                else:
+                    selected = effective_settings(self.public_demo.model_settings(
+                        self.store, self.settings, run["owner_uid"], fixed_fixture=is_demo_sample(run)),
+                        run["artifacts"].get("model_routing", {}).get("data") or {})
+                    output, usage = await RouterProvider(selected).generate(stage, context, schema)
             else:
-                provider = self.provider
-            output, usage = await provider.generate(stage, context, schema)
+                output, usage = await self.provider.generate(stage, context, schema)
             self.store.usage(run_id, stage, self.settings.model_name, usage)
             self.store.agent_finish(execution, "COMPLETED")
             return output
@@ -85,6 +88,25 @@ class Worker:
         except Exception:
             self.store.agent_finish(execution, "FAILED", "Model request or output validation failed.")
             raise
+
+    async def demo_model_stage(self, run, stage, context, schema):
+        if not (is_demo_sample(run) and self.public_demo.permits(self.settings, run["owner_uid"])):
+            raise ValueError("Automatic demo routing is unavailable for this investigation.")
+        failed = []
+        for name, provider in self.public_demo.routes(self.settings):
+            if failed and self.store.get(run["id"])["state"] == State.CANCELLED:
+                raise Conflict("Demo run was cancelled before the next provider attempt.")
+            try:
+                output, usage = await provider.generate(stage, context, schema)
+            except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
+                reason = f"HTTP {exc.status_code}" if isinstance(exc, ProviderResponseError) else "request or output rejected"
+                failed.append(f"{name} ({reason})")
+                continue
+            if failed:
+                self.store.note(run["id"], f"{stage}: accepted {name} after {', '.join(failed)}.")
+            return output, usage
+        detail = ", ".join(failed) or "no configured providers"
+        raise ValueError(f"No demo provider completed the {stage} stage: {detail}.")
 
     async def action_stage(self, run_id, stage, action):
         execution = self.store.agent_start(run_id, stage)
@@ -120,12 +142,18 @@ class Worker:
         if not run:
             return
         if not self.custom_provider:
-            if run["owner_uid"].startswith(LIVE_PREFIX) and run["state"] != State.CREATED and not (
+            automatic_demo = run["owner_uid"].startswith(AUTO_DEMO_PREFIX)
+            if run["owner_uid"].startswith(LIVE_PREFIX) and (automatic_demo or run["state"] != State.CREATED) and not (
                 self.public_demo.permits(self.settings, run["owner_uid"]) and is_demo_sample(run)
             ):
                 message = "The public live demo expired or was disabled before the next stage."
                 self.store.transition(run_id, State(run["state"]), State.FAILED, message, error=message)
                 self.failure_proof(run_id)
+                return
+            if automatic_demo:
+                if "model_routing" not in run["artifacts"]:
+                    self.store.artifact(run_id, "model_routing", {"mode": "fallback", "order": self.public_demo.providers(self.settings)})
+                await self._process(run_id)
                 return
             choice = run["artifacts"].get("model_routing", {}).get("data") or self.store.preferences(run["owner_uid"]).get("model_routing") or {}
             has_explicit_choice = bool(choice)
@@ -162,9 +190,10 @@ class Worker:
                 guest_paused = run["owner_uid"].startswith("demo-") and not (
                     self.public_demo.permits(self.settings, run["owner_uid"]) and is_demo_sample(run)
                 )
-                next_state = State.ISSUE_ANALYSIS if self.settings.model_ready and not guest_paused else State.AWAITING_CONFIGURATION
+                model_ready = self.settings.model_ready or run["owner_uid"].startswith(AUTO_DEMO_PREFIX)
+                next_state = State.ISSUE_ANALYSIS if model_ready and not guest_paused else State.AWAITING_CONFIGURATION
                 message = f"Indexed {len(index['files'])} files and {sum(len(f['symbols']) for f in index['files'])} symbols. "
-                message += ("Guest demo: source exploration is ready. Sign in for live AI investigation. No diagnosis or test results generated." if guest_paused else "Starting model investigation." if self.settings.model_ready else
+                message += ("Guest demo: source exploration is ready. Sign in for live AI investigation. No diagnosis or test results generated." if guest_paused else "Starting model investigation." if model_ready else
                             "AI investigation paused: no model key/name configured. No diagnosis or test results generated.")
                 self.store.transition(run_id, State.REPOSITORY_ANALYSIS, next_state, message, ("repository", index))
                 if next_state == State.AWAITING_CONFIGURATION:
@@ -206,7 +235,7 @@ class Worker:
             if run and run["state"] in ACTIVE_STATES:
                 # Only our own validation errors are exposed; transport/provider bodies
                 # may contain credentials or source and must not appear in the UI.
-                message = str(exc) if type(exc) is ValueError or isinstance(exc, RunnerUnavailable) else "Investigation failed. Check connectivity and backend configuration; no unvalidated result was accepted."
+                message = str(exc) if type(exc) is ValueError or isinstance(exc, (RunnerUnavailable, ProviderResponseError)) else "Investigation failed. Check connectivity and backend configuration; no unvalidated result was accepted."
                 try:
                     self.store.transition(run_id, State(run["state"]), State.FAILED, message, error=message)
                 except Conflict:
@@ -299,8 +328,9 @@ class Worker:
                                "post_change_tests": {**tests, "stdout": tests["stdout"][-16000:]},
                                "security": security, "test_status": "EXECUTED: inspect captured results, do not assume success"})
         review = await self.model_stage(run_id, "review", review_context, Review)
+        review_usage = next((entry for entry in reversed(self.store.get(run_id)["usage"]) if entry["stage"] == "review"), {})
         review_data = {**review.model_dump(), "context_independence": "Fresh request; repair reasoning and diagnostic conclusions omitted.",
-                       "reviewer_provider": self.settings.reviewer_provider or self.settings.provider}
+                       "reviewer_provider": review_usage.get("provider") or self.settings.reviewer_provider or self.settings.provider}
         self.store.transition(run_id, State.INDEPENDENT_REVIEW, State.REPAIR_PROOF_GENERATION,
                               "Independent review recorded. Applying deterministic evidence and verification rules.", ("review", review_data))
         proof = await self.action_stage(run_id, "proof", lambda: build_proof(self.store.get(run_id)))

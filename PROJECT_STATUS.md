@@ -1,4 +1,10 @@
-# Workbench update — December 12, 2026
+# Startup experience - December 13, 2026
+
+- The local public demo now supports ordered provider fallback and Cloudflare Workers AI. Live activation requires deployment and the owner's Workers AI token and account ID. No live provider calls were made for this change.
+
+- The local build serves a four-slide feature introduction from the initial HTML while sign-in initializes. It opens the app as soon as initialization completes and provides a retry if connecting fails. Production deployment is pending.
+
+# Workbench update - December 12, 2026
 
 - The local public-demo update uses a bundled invoice fixture with six defective production modules and a preserved pytest suite. Its content hash is captured at ingestion. The signed-in owner quota reset is implemented locally. Production activation and an actual multi-file model repair remain unverified.
 

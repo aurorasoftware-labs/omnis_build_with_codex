@@ -9,15 +9,18 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
+import httpx
 from pydantic import SecretStr
 import pytest
 
 from backend.auth import Identity
+from backend.cloudflare_ai import CloudflareAI
+from backend.contracts import NormalizedIssue
 from backend.main import create_app
 from backend.public_demo import LIVE_PREFIX, TWO_FILE_DEMO_REVISION, PublicDemo, live_sample_request
 from backend.invoice_demo_fixture import INVOICE_REPOSITORY, invoice_fixture_index
 from backend.repository import fixture_index
-from backend.router import RouterProvider
+from backend.router import ProviderResponseError, RouterProvider
 from backend.worker import Worker
 from backend.tests.test_workflow import REQUEST, TestProvider, settings
 
@@ -99,7 +102,7 @@ def test_demo_disabled_or_missing_signing_key(settings, enabled, key):
         assert client.post("/api/auth/demo").status_code == 503
 
 
-@pytest.mark.parametrize("selected_provider", ["groq", "gemini", "openrouter"])
+@pytest.mark.parametrize("selected_provider", ["groq", "gemini", "openrouter", "auto"])
 def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkeypatch, selected_provider):
     for name in ("groq", "gemini", "openrouter"):
         setattr(settings, name + "_api_key", SecretStr(f"unit-test-{name}"))
@@ -107,6 +110,8 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
     monkeypatch.setenv("OMNIS_PUBLIC_DEMO_TOTAL_RUNS", "1")
     monkeypatch.setenv("OMNIS_PUBLIC_DEMO_WHATSAPP", "15550101234")
     monkeypatch.delenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", raising=False)
+    monkeypatch.setenv("OMNIS_CLOUDFLARE_ACCOUNT_ID", "1" * 32)
+    monkeypatch.setenv("OMNIS_CLOUDFLARE_API_TOKEN", "unit-test-cloudflare")
     runner = SimpleNamespace(availability=AsyncMock(return_value={"available": True}))
     monkeypatch.setattr("backend.main.configured_runner", lambda _: runner)
     model_calls = []
@@ -117,11 +122,19 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
 
     async def generate(provider, stage, context, schema):
         name, _, _, key = provider.selection(stage)
-        assert name == selected_provider and key == f"unit-test-{selected_provider}"
+        assert key == f"unit-test-{name}"
         assert provider.settings.model_attempts == 1
         assert paths | {"test_invoice_pipeline.py"} <= {file["path"] for file in context["repository"]["files"]}
-        model_calls.append(stage)
+        model_calls.append((stage, name))
+        if selected_provider == "auto":
+            if name in {"groq", "openrouter"}:
+                raise ProviderResponseError(name, 429)
+            if name == "cloudflare" and stage == "diagnosis":
+                raise ValueError("test-only invalid output")
+        else:
+            assert name == selected_provider
         result, usage = await TestProvider().generate(stage, context, schema)
+        usage["provider"] = name
         data = result.model_dump()
         if stage == "plan":
             data["changes"] = [{"path": path, "rationale": "Restore the module's invoice contract."} for path in sorted(paths)]
@@ -133,12 +146,14 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
     with TestClient(app) as explorer, TestClient(app) as visitor:
         config = explorer.get("/api/auth/config").json()
         assert config["demo_live_models"] and config["demo_live_default"] == "groq"
-        assert config["demo_live_providers"] == ["groq", "gemini", "openrouter"]
+        assert config["demo_live_providers"] == ["groq", "openrouter", "gemini"]
+        assert config["demo_live_fallback_order"] == ["groq", "openrouter", "cloudflare", "gemini"]
         assert explorer.post("/api/auth/demo").status_code == 200
         read_only = explorer.get("/api/runs").json()[0]
         asyncio.run(Worker(app.state.store, settings).process(read_only["id"]))
         assert model_calls == []
-        visitor.post(f"/api/auth/demo?live=true&provider={selected_provider}").raise_for_status()
+        provider_query = "" if selected_provider == "auto" else f"&provider={selected_provider}"
+        visitor.post("/api/auth/demo?live=true" + provider_query).raise_for_status()
         live = visitor.get("/api/runs").json()[0]
         assert live["source"] == "fixture" and live["repository"] == INVOICE_REPOSITORY
         assert visitor.get("/api/auth/me").json()["uid"].startswith(f"demo-live-{selected_provider}-")
@@ -146,8 +161,16 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
         assert visitor.post("/api/runs", json=REQUEST).status_code == 403
         assert explorer.get(f"/api/runs/{live['id']}").status_code == 404
         asyncio.run(Worker(app.state.store, settings).process(live["id"]))
-        assert model_calls == ["issue", "diagnosis", "plan"]
         run = visitor.get(f"/api/runs/{live['id']}").json()
+        if selected_provider == "auto":
+            stages = ("issue", "diagnosis", "plan")
+            assert model_calls == [(stage, name) for stage in stages for name in
+                                   (config["demo_live_fallback_order"] if stage == "diagnosis" else config["demo_live_fallback_order"][:3])]
+            assert [entry["provider"] for entry in run["usage"]] == ["cloudflare", "gemini", "cloudflare"]
+            assert any("groq (HTTP 429)" in event["message"] for event in run["events"])
+            assert "test-only invalid output" not in json.dumps(run)
+        else:
+            assert model_calls == [(stage, selected_provider) for stage in ("issue", "diagnosis", "plan")]
         assert run["state"] == "AWAITING_APPROVAL"
         indexed = run["artifacts"]["repository"]["data"]
         assert indexed["revision"] == index["revision"]
@@ -180,6 +203,56 @@ def test_live_demo_fails_closed_after_expiry(settings, monkeypatch):
         assert not client.get("/api/auth/config").json()["demo_live_models"]
         assert client.post("/api/auth/demo?live=true").status_code == 409
         assert client.post("/api/auth/demo").status_code == 200
+
+
+def test_cloudflare_chat_adapter_requests_json_schema(settings, monkeypatch):
+    settings.model_attempts = 1
+    account = "a" * 32
+    cloudflare = CloudflareAI(account_id=account, api_token="unit-test-cloudflare")
+
+    def request_handler(request):
+        assert str(request.url) == f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions"
+        assert request.headers["Authorization"] == "Bearer unit-test-cloudflare"
+        body = json.loads(request.content)
+        assert body["model"] == "@cf/openai/gpt-oss-20b"
+        assert body["response_format"]["json_schema"]["schema"] == NormalizedIssue.model_json_schema()
+        output = {"actual_behavior": "Wrong total", "expected_behavior": "Correct total",
+                  "reproduction_steps": ["Build an invoice"], "missing_information": [], "relevant_paths": []}
+        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(output)}}]})
+
+    original_client = httpx.AsyncClient
+    monkeypatch.setattr("backend.router.httpx.AsyncClient", lambda **kwargs:
+                        original_client(transport=httpx.MockTransport(request_handler), **kwargs))
+    output, usage = asyncio.run(RouterProvider(settings, cloudflare=cloudflare).generate("issue", {}, NormalizedIssue))
+    assert output.actual_behavior == "Wrong total"
+    assert usage["provider"] == "cloudflare"
+
+
+def test_automatic_demo_uses_cloudflare_alone_and_reports_exhaustion(settings, monkeypatch):
+    monkeypatch.setenv("OMNIS_CLOUDFLARE_ACCOUNT_ID", "1" * 32)
+    monkeypatch.setenv("OMNIS_CLOUDFLARE_API_TOKEN", "unit-test-cloudflare")
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_TOTAL_RUNS", "1")
+    monkeypatch.delenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", raising=False)
+    runner = SimpleNamespace(availability=AsyncMock(return_value={"available": True}))
+    monkeypatch.setattr("backend.main.configured_runner", lambda _: runner)
+
+    async def fail(provider, stage, context, schema):
+        assert provider.selection(stage)[0] == "cloudflare"
+        raise ProviderResponseError("cloudflare", 503)
+
+    monkeypatch.setattr(RouterProvider, "generate", fail)
+    app = create_app(settings, start_worker=False)
+    with TestClient(app) as guest:
+        assert guest.get("/api/auth/config").json()["demo_live_fallback_order"] == ["cloudflare"]
+        guest.post("/api/auth/demo?live=true").raise_for_status()
+        assert guest.get("/api/capabilities").json()["model_configured"]
+        run_id = guest.get("/api/runs").json()[0]["id"]
+        asyncio.run(Worker(app.state.store, settings).process(run_id))
+        run = guest.get(f"/api/runs/{run_id}").json()
+        assert run["state"] == "FAILED"
+        assert run["error"] == "No demo provider completed the issue stage: cloudflare (HTTP 503)."
+        assert not run["usage"]
+        assert "tests" not in run["artifacts"]
 
 
 @pytest.mark.parametrize("provider", ["groq", "gemini", "openrouter"])

@@ -8,6 +8,8 @@ The live demo reads the bundled invoice fixture and records a content hash for e
 
 The invoice spans six production modules covering unit-price rounding, quantity extension, coupon eligibility, delivery thresholds, regional tax and total reconciliation. The preserved suite covers each stage separately and an end-to-end mixed order expected to total 61.98. Deploy the frontend and API together to make the updated live demo available. To enable self-service resets, set `OMNIS_PUBLIC_DEMO_ADMIN_UID` in Render to the Firebase UID shown under **My profile → Account identifier**. The owner can then open **My profile → Public demo quota → Reset demo limit** and confirm. A reset restores openings for guests and preserves existing investigations and evidence.
 
+The public demo tries Groq, OpenRouter, Cloudflare Workers AI and Gemini in order at each model stage. The activity log records failed attempts when a fallback succeeds, and successful stages record the provider and model in usage evidence.
+
 Do not present policy-unit-test doubles as live AI or Docker results. Use the recorded Python repair `5a232125-e64c-4b2c-9533-f8ed9500a6ea` as historical proof. It changed four failing tests out of eight to eight passing with independent review and verified export integrity.
 
 ## Preflight

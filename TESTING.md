@@ -1,3 +1,13 @@
+# Public demo provider fallback - December 13, 2026
+
+- `.\.venv\Scripts\python.exe -m pytest backend/tests -o addopts= -q`: 113 passed, 3 optional emulator skips. Coverage includes one-slot admission, provider order, Cloudflare-only configuration, HTTP 429 fallback, rejected output, and the Workers AI chat request shape. The tests used doubles and made no provider calls.
+- `npm.cmd test`: 5 passed. `npm.cmd run build`: passed. The publishable-source scan and whitespace checks passed. The trusted runner snapshot remains `omnis-docker-708f42599edf18e730c9`.
+
+# Startup slideshow verification - December 13, 2026
+
+- `npm.cmd test` passed all 5 frontend tests and `npm.cmd run build` produced the static startup markup.
+- A local Chromium check with delayed authentication and a simulated HTTP 503 verified slideshow rotation, pause, reduced motion, sign-in handoff, and a retry control. No provider calls or live demo runs were made.
+
 # Six-module invoice demo verification - December 12, 2026
 
 - Approval navigation recognizes both plan and release checkpoints independently of guest stage following. `npm.cmd test` passed all 5 frontend cases after that change, and the production build succeeded.

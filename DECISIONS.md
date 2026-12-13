@@ -1,5 +1,13 @@
 # OMNIS decisions
 
+## December 13 - Automatic public-demo model routing
+
+Try Groq, OpenRouter, Cloudflare Workers AI and Gemini in order for each model stage of the fixed public fixture. Skip missing credentials, use one attempt per provider, validate responses before acceptance and record the actual provider. Keep existing explicit-provider sessions and signed-in account routing compatible. Keep Workers AI credentials in server runtime settings outside trusted runner inputs.
+
+## December 13 - Startup feature slideshow
+
+Render the slideshow from the initial page HTML so it is available while JavaScript and the authentication API load. Use the existing sign-in bootstrap as the handoff condition and respect reduced-motion preferences.
+
 ## December 12 - Public demo fixture and capacity
 
 Ship the live invoice fixture with the application so each guest starts from the same six defects, without waiting for a separate repository publication. Capture its content hash for proof and retain exact matching for the older fixed GitHub requests. Configure a single authenticated owner UID for resetting the shared admission count. Apply the reset atomically to the expected count and retain investigation history.

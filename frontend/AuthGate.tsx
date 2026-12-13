@@ -1,11 +1,11 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Hexagon, ShieldCheck, LockKeyhole, Search, LoaderCircle } from 'lucide-react';
 import { api, ApiError, clearApiCache } from './api';
 import { AuthContext, type User } from './auth-context';
 import { ThemeToggle } from './Theme';
 
 type DemoStatus = { demo_limit_reached?: boolean; demo_reset_url?: string | null };
-const DEMO_PROVIDERS = { groq: 'Groq', gemini: 'Gemini', openrouter: 'OpenRouter' };
+const DEMO_PROVIDERS = { groq: 'Groq', openrouter: 'OpenRouter', cloudflare: 'Cloudflare', gemini: 'Gemini' };
 type DemoProvider = keyof typeof DEMO_PROVIDERS;
 
 function resetLink(status: DemoStatus) {
@@ -14,11 +14,12 @@ function resetLink(status: DemoStatus) {
 }
 
 export default function AuthGate({ children }: { children: ReactNode }) {
+  const [initializing, setInitializing] = useState(true);
+  const [startupError, setStartupError] = useState(false);
   const [mode, setMode] = useState('');
   const [demoEnabled, setDemoEnabled] = useState(false);
   const [liveDemoEnabled, setLiveDemoEnabled] = useState(false);
   const [demoProviders, setDemoProviders] = useState<DemoProvider[]>([]);
-  const [demoProvider, setDemoProvider] = useState<DemoProvider>('groq');
   const [limitReached, setLimitReached] = useState(false);
   const [demoResetLink, setDemoResetLink] = useState('');
   const [user, setUser] = useState<User | null>(null);
@@ -31,22 +32,36 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [accountCreated, setAccountCreated] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { let active = true; void (async () => {
-    try {
-      const config = await api<DemoStatus & {
-        mode: string; demo_enabled: boolean; demo_live_models?: boolean;
-        demo_live_providers?: DemoProvider[]; demo_live_default?: DemoProvider | null;
-      }>('/auth/config');
-      if (active) {
+  useEffect(() => {
+    const request = new AbortController();
+    const { signal } = request;
+    void (async () => {
+      try {
+        const config = await api<DemoStatus & {
+          mode: string; demo_enabled: boolean; demo_live_models?: boolean;
+          demo_live_fallback_order?: DemoProvider[];
+        }>('/auth/config', { signal });
+        if (signal.aborted) return;
         setMode(config.mode); setDemoEnabled(config.demo_enabled); setLiveDemoEnabled(Boolean(config.demo_live_models));
         setLimitReached(Boolean(config.demo_limit_reached)); setDemoResetLink(resetLink(config));
-        setDemoProviders(config.demo_live_providers ?? []);
-        if (config.demo_live_default) setDemoProvider(config.demo_live_default);
+        setDemoProviders(config.demo_live_fallback_order ?? []);
+        if (config.mode === 'firebase') await (await import('./firebaseClient')).ready();
+        if (signal.aborted) return;
+        try {
+          const me = await api<User>('/auth/me', { signal });
+          if (!signal.aborted) setUser(me);
+        } catch { /* Sign-in screen is expected when the session cannot be restored. */ }
+      } catch {
+        if (!signal.aborted) setStartupError(true);
+      } finally {
+        if (!signal.aborted) setInitializing(false);
       }
-      if (config.mode === 'firebase') await (await import('./firebaseClient')).ready();
-      try { const me = await api<User>('/auth/me'); if (active) setUser(me); } catch { /* Sign-in screen is expected. */ }
-    } catch (err) { if (active) setError((err as Error).message); }
-  })(); return () => { active = false; }; }, []);
+    })();
+    return () => request.abort();
+  }, []);
+  useLayoutEffect(() => {
+    if (!initializing) document.getElementById('omnis-startup')?.setAttribute('hidden', '');
+  }, [initializing]);
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('');
     try {
@@ -76,7 +91,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     try {
       if (mode === 'firebase') await (await import('./firebaseClient')).logout();
       clearApiCache();
-      setUser(await api<User>(live ? `/auth/demo?live=true&provider=${demoProvider}` : '/auth/demo', { method: 'POST' }));
+      setUser(await api<User>(live ? '/auth/demo?live=true' : '/auth/demo', { method: 'POST' }));
       setPassword('');
     } catch (err) {
       const status = err instanceof ApiError ? err.payload as DemoStatus | null | undefined : null;
@@ -87,18 +102,19 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   }
   async function google() { setBusy(true); setError(''); try { await (await import('./firebaseClient')).google(); await api('/auth/logout-demo', { method: 'POST' }); setUser(await api<User>('/auth/me')); } catch (err) { setError((err as Error).message); } finally { setBusy(false); } }
   async function reset() { if (!email) { setError('Enter your email first.'); return; } try { await (await import('./firebaseClient')).reset(email); setError('If this address can receive a reset email, Firebase will send one.'); } catch { setError('Unable to request a password reset. Check Firebase configuration.'); } }
+  if (initializing) return null;
+  if (startupError) return <div className="auth-loading">
+    <span role="alert">Could not connect to OMNIS.</span>
+    <button type="button" className="button primary" onClick={() => window.location.reload()}>Try again</button>
+    <a href="/recorded-demo.html">View completed repair</a>
+  </div>;
   if (user) return <AuthContext.Provider value={{ user, mode: user.is_demo ? 'demo' : mode, logout }}>{children}</AuthContext.Provider>;
-  if (!mode && !error) return <div className="auth-loading"><LoaderCircle className="spin" />Connecting to OMNIS… <a href="/recorded-demo.html">View completed repair</a></div>;
   return <div className="auth-page"><div className="auth-theme"><ThemeToggle /></div><section className="auth-story"><div className="auth-brand"><Hexagon size={34} /><strong>OMNIS</strong><span>AURORA SOFTWARE LABS</span></div><span className="eyebrow">AUTONOMOUS ENGINEERING / ACCOUNTABLE BY DESIGN</span><h1>Software repairs.<br /><em>Backed by evidence.</em></h1><p>Bring a repository and a reproducible issue. OMNIS investigates, plans, repairs in isolation, and records what the evidence actually establishes.</p><div className="auth-principles"><div><Search /><strong>Source-backed diagnosis</strong><p>Inspect the code references behind each hypothesis.</p></div><div><LockKeyhole /><strong>Controlled execution</strong><p>Approve a specific plan before isolated changes begin.</p></div><div><ShieldCheck /><strong>Inspectable Repair Proof</strong><p>See actual test results, review findings, and remaining risks.</p></div></div><small>Configured services and execution evidence determine what is available.</small></section><section className="auth-form-wrap"><form className="auth-form panel" onSubmit={submit}><span className="eyebrow">YOUR ENGINEERING WORKSPACE</span><h2>{register ? 'Create your account' : 'Welcome to OMNIS'}</h2><p>{mode === 'password' ? 'Sign in to your private local workspace.' : mode === 'firebase' ? 'Sign in with Firebase to access your private engineering workspace.' : 'The local service is not available. Check the startup instructions.'}</p><div className="demo-entry public-demo-entry">
       <h3>Try OMNIS without an account</h3>
       <a className="button primary" href="/recorded-demo.html"><ShieldCheck size={17} />View completed repair</a>
       {demoEnabled && <button className="button ghost" type="button" disabled={busy} onClick={() => void enterDemo()}><Search size={17} />Explore demo workspace</button>}
       {demoEnabled && liveDemoEnabled && <>
-        {demoProviders.length > 0 && <label>Live demo provider
-          <select value={demoProvider} disabled={busy} onChange={event => setDemoProvider(event.target.value as DemoProvider)}>
-            {demoProviders.map(provider => <option key={provider} value={provider}>{DEMO_PROVIDERS[provider]}</option>)}
-          </select>
-        </label>}
+        {demoProviders.length > 0 && <p>Automatic provider order · {demoProviders.map(provider => DEMO_PROVIDERS[provider]).join(' → ')}</p>}
         <button className="button ghost" type="button" disabled={busy} onClick={() => void enterDemo(true)}><LockKeyhole size={17} />Run live demo</button>
       </>}
       {limitReached && <div role="status">

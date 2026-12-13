@@ -90,7 +90,7 @@ class Identity:
             if not hmac.compare_digest(signature, expected):
                 return None
             data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
-            if not re.fullmatch(r"demo-(?:live-(?:(?:groq|gemini|openrouter)-)?)?[a-f0-9]{32}", data["uid"]) or not isinstance(data["exp"], int) or not time.time() < data["exp"] <= time.time() + 7201:
+            if not re.fullmatch(r"demo-(?:live-(?:(?:auto|groq|gemini|openrouter)-)?)?[a-f0-9]{32}", data["uid"]) or not isinstance(data["exp"], int) or not time.time() < data["exp"] <= time.time() + 7201:
                 return None
             return Principal(data["uid"], "", "Demo visitor", True)
         except (ValueError, KeyError, TypeError, UnicodeError):

@@ -167,22 +167,24 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     def auth_config():
         providers = public_demo.providers(settings) if identity.demo_available else []
         exhausted = bool(providers) and public_demo.exhausted(store)
-        default = public_demo.provider if public_demo.provider in providers else next(iter(providers), None)
+        manual_providers = [name for name in providers if name != "cloudflare"]
+        default = public_demo.provider if public_demo.provider in manual_providers else next(iter(manual_providers), None)
         return {"mode": settings.auth_mode, "registration_enabled": settings.auth_mode in {"password", "firebase"}, "firebase_project": settings.firebase_project_id or None,
                 "demo_enabled": identity.demo_available, "demo_live_models": bool(providers) and not exhausted,
-                "demo_live_providers": providers if not exhausted else [], "demo_live_default": default,
+                "demo_live_providers": manual_providers if not exhausted else [], "demo_live_default": default,
+                "demo_live_fallback_order": providers if not exhausted else [],
                 "demo_limit_reached": exhausted, "demo_reset_url": public_demo.reset_url if exhausted else None}
 
     @app.post("/api/auth/demo")
     async def demo_login(request: Request, live: bool = False, provider: DemoProvider | None = None):
-        selected = provider or public_demo.provider
+        selected = provider or "auto"
         principal, cookie, lifetime = identity.demo_session(live_provider=selected if live else None)
         if live:
             current = identity.demo_identity(request.cookies.get("omnis_demo", ""))
             if current and current.uid.startswith(LIVE_PREFIX):
                 raise Conflict("This guest session already has a live demo.")
             if not public_demo.enabled(settings, selected):
-                raise Conflict("This demo provider is unavailable. Pick another provider or view the recorded repair.")
+                raise Conflict("The requested live demo routing is unavailable. View the recorded repair or explore the source.")
             try:
                 if await run_in_threadpool(public_demo.exhausted, store):
                     raise DemoLimitReached("The public demo has reached its run limit. View the recorded repair or explore the source.")
@@ -244,7 +246,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
         return {"mode": settings.auth_mode, "persistence": "Cloud Firestore" if settings.storage_backend == "firestore" else "SQLite (local development)",
                 "account_model_keys_required": True,
                 "repository_indexing": True, "github_ingestion": not principal.is_demo,
-                "model_configured": selected.model_ready,
+                "model_configured": demo_live or selected.model_ready,
                 "demo": principal.is_demo, "demo_live_models": demo_live,
                 "model_name": {"gemini": selected.gemini_model, "groq": selected.groq_model, "openrouter": selected.openrouter_model, "compatible": selected.model_name}.get(selected.provider),
                 "provider": selected.provider, "sandbox_execution": settings.runner_enabled or bool(settings.remote_runner_url),
@@ -309,7 +311,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
             raise Conflict("This guest investigation can only explore recorded source.")
         if run["state"] == State.AWAITING_CONFIGURATION:
             choice = run["artifacts"].get("model_routing", {}).get("data") or store.preferences(principal.uid).get("model_routing") or {}
-            if not effective_settings(public_demo.model_settings(store, settings, principal.uid, fixed_fixture=is_demo_sample(run)), choice).model_ready:
+            if not principal.is_demo and not effective_settings(public_demo.model_settings(store, settings, principal.uid, fixed_fixture=is_demo_sample(run)), choice).model_ready:
                 raise Conflict("Add your own provider key in My AI keys and select that provider in Configuration.")
             store.transition(run_id, State.AWAITING_CONFIGURATION, State.ISSUE_ANALYSIS, "Model configuration available; investigation queued.")
         elif run["state"] == State.AWAITING_SANDBOX:

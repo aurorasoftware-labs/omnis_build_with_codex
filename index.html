@@ -7,6 +7,75 @@
     <meta name="description" content="OMNIS — evidence-driven software investigation and repair." />
     <title>OMNIS · Engineering workspace</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      body { margin: 0; }
+      #omnis-startup {
+        box-sizing: border-box;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: radial-gradient(ellipse at 75% 0%, #193d39, transparent 55%), #101718;
+        color: #f2f7f6;
+        font: 1rem/1.5 system-ui, sans-serif;
+        color-scheme: dark;
+      }
+      #omnis-startup[hidden] { display: none; }
+      .startup-inner { width: min(100%, 42rem); }
+      .startup-brand { display: flex; gap: 0.65rem; align-items: center; color: #a1efdb; letter-spacing: 0.16em; }
+      .startup-brand img { width: 1.6rem; height: 1.6rem; }
+      .startup-heading { margin: 1.2rem 0 0.25rem; font-size: clamp(1.75rem, 6vw, 3rem); line-height: 1.1; }
+      .startup-note { margin: 0 0 1.5rem; color: #bdd0cd; }
+      .startup-slides {
+        display: grid;
+        min-height: 10rem;
+        padding: clamp(1.1rem, 5vw, 2.25rem);
+        border: 1px solid #395651;
+        border-radius: 1.25rem;
+        background: #172523;
+      }
+      .startup-slide { grid-area: 1 / 1; align-self: center; opacity: 0; animation: startup-rotate 24s step-end infinite; }
+      .startup-slide:nth-child(1) { opacity: 1; }
+      .startup-slide:nth-child(2) { animation-delay: 6s; }
+      .startup-slide:nth-child(3) { animation-delay: 12s; }
+      .startup-slide:nth-child(4) { animation-delay: 18s; }
+      .startup-slide h2 { margin: 0 0 0.45rem; color: #a1efdb; font-size: clamp(1.25rem, 4vw, 1.8rem); }
+      .startup-slide p { margin: 0; color: #e0ecea; }
+      .startup-controls { display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; align-items: center; margin-top: 1rem; color: #bdd0cd; }
+      .startup-controls a { color: #a1efdb; text-underline-offset: 0.2em; }
+      .startup-pause { display: inline-flex; gap: 0.4rem; align-items: center; }
+      .startup-pause input { accent-color: #a1efdb; }
+      .startup-inner:has(.startup-pause input:checked) .startup-slide { animation-play-state: paused; }
+      @keyframes startup-rotate {
+        0% { opacity: 1; }
+        25%, 100% { opacity: 0; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .startup-slide { animation: none; }
+        .startup-slide:not(:first-child), .startup-pause { display: none; }
+      }
+    </style>
   </head>
-  <body><div id="root"></div><script type="module" src="/frontend/main.tsx"></script></body>
+  <body>
+    <main id="omnis-startup" aria-labelledby="startup-heading">
+      <div class="startup-inner">
+        <strong class="startup-brand"><img src="/favicon.svg" alt="" />OMNIS</strong>
+        <h1 class="startup-heading" id="startup-heading">Connecting to OMNIS</h1>
+        <p class="startup-note" role="status">This can take a moment after the service has been idle.</p>
+        <div class="startup-slides" aria-label="OMNIS features">
+          <section class="startup-slide"><h2>Investigate across files</h2><p>Search captured source, trace dependencies, and follow the diagnosis to specific lines.</p></section>
+          <section class="startup-slide"><h2>Review the repair plan</h2><p>See which files OMNIS proposes to change and approve the plan before execution.</p></section>
+          <section class="startup-slide"><h2>Compare test results</h2><p>See what failed before the patch and what passed afterward in the isolated runner.</p></section>
+          <section class="startup-slide"><h2>Inspect the repair proof</h2><p>Read the independent review and download the patch, test results, and evidence together.</p></section>
+        </div>
+        <div class="startup-controls">
+          <label class="startup-pause"><input type="checkbox" />Pause slides</label>
+          <a href="/recorded-demo.html">View completed repair</a>
+        </div>
+        <noscript><p>Enable JavaScript to open the workspace.</p></noscript>
+      </div>
+    </main>
+    <div id="root"></div>
+    <script type="module" src="/frontend/main.tsx"></script>
+  </body>
 </html>

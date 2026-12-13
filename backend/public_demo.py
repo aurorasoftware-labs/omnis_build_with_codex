@@ -4,17 +4,19 @@ from urllib.parse import urlencode
 from typing import Literal
 
 from google.cloud import firestore
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, PrivateAttr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from backend.account_keys import account_settings
+from backend.cloudflare_ai import CloudflareAI
 from backend.contracts import RunInput
 from backend.invoice_demo_fixture import INVOICE_FIXTURE_BRANCH, INVOICE_REPOSITORY
 from backend.storage import Conflict, Store
 
 LIVE_PREFIX = "demo-live-"
+AUTO_DEMO_PREFIX = LIVE_PREFIX + "auto-"
 DemoProvider = Literal["groq", "gemini", "openrouter"]
-DEMO_PROVIDERS = ("groq", "gemini", "openrouter")
+DEMO_PROVIDERS = ("groq", "openrouter", "cloudflare", "gemini")
 DEMO_REPOSITORY = "aurorasoftware-labs/test"
 PREVIOUS_DEMO_REVISION = "889a2e3598713f044d9b51e3c6931d604f14b489"
 TWO_FILE_DEMO_REVISION = "9f880e86b28713ab0ee20baead01c0d12c76ba04"
@@ -31,6 +33,7 @@ class PublicDemo(BaseSettings):
     expires_at: AwareDatetime | None = None
     whatsapp: str = Field(default="", pattern=r"^(?:[1-9][0-9]{7,14})?$")
     admin_uid: str = Field(default="", max_length=128)
+    _cloudflare: CloudflareAI = PrivateAttr(default_factory=CloudflareAI)
 
     @property
     def reset_url(self):
@@ -40,22 +43,37 @@ class PublicDemo(BaseSettings):
         return f"https://wa.me/{self.whatsapp}?{message}"
 
     def enabled(self, base, provider=None):
+        window_open = self.expires_at is None or datetime.now(timezone.utc) < self.expires_at
+        if not self.total_runs or not window_open:
+            return False
+        if provider == "auto":
+            return bool(self.providers(base))
+        if provider == "cloudflare":
+            return self._cloudflare.configured
         provider = provider or self.provider
         key = getattr(base, provider + "_api_key")
         if provider == "openrouter" and base.openrouter_model != "openrouter/free" and not base.openrouter_model.endswith(":free"):
             return False
-        window_open = self.expires_at is None or datetime.now(timezone.utc) < self.expires_at
-        return bool(key.get_secret_value() and self.total_runs and window_open)
+        return bool(key.get_secret_value())
 
     def providers(self, base):
         return [name for name in DEMO_PROVIDERS if self.enabled(base, name)]
 
     def provider_for(self, uid):
         selected, separator, _ = uid.removeprefix(LIVE_PREFIX).partition("-")
-        return selected if separator and selected in DEMO_PROVIDERS else self.provider
+        return selected if separator and selected in {"auto", "groq", "openrouter", "gemini"} else self.provider
 
     def permits(self, base, uid):
         return uid.startswith(LIVE_PREFIX) and self.enabled(base, self.provider_for(uid))
+
+    def routes(self, base):
+        from backend.router import RouterProvider
+
+        for name in self.providers(base):
+            selected = base.model_copy(update={"provider": name, "reviewer_provider": name,
+                                               "reviewer_model": "", "legacy_model_fallback": False,
+                                               "model_attempts": 1})
+            yield name, RouterProvider(selected, cloudflare=self._cloudflare if name == "cloudflare" else None)
 
     def can_manage(self, principal):
         return bool(self.admin_uid and not principal.is_demo and principal.uid == self.admin_uid)
@@ -133,6 +151,8 @@ class PublicDemo(BaseSettings):
         if not (fixed_fixture and self.permits(base, uid)):
             return scoped
         provider = self.provider_for(uid)
+        if provider == "auto":
+            return scoped
         key_field = provider + "_api_key"
         return scoped.model_copy(update={
             "provider": provider, "reviewer_provider": provider, "reviewer_model": "",
