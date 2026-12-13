@@ -1,3 +1,12 @@
+# Compact public-demo repair - December 13, 2026
+
+- `.\.venv\Scripts\python.exe -m pytest backend/tests -o addopts= -q`: 114 passed, 3 optional emulator skips. The public demo test reached release approval with a combined six-file patch after rejecting a provider's unmatched excerpt. Provider and runner doubles were used. Source secret and whitespace checks passed, and the trusted snapshot hash is unchanged.
+
+# Turnstile admission verification - December 13, 2026
+
+- `.\.venv\Scripts\python.exe -m pytest backend/tests -o addopts= -q`: 114 passed and 3 optional emulator tests skipped. Mocked Siteverify responses exercised missing challenges, wrong action, wrong hostname, valid admission and reuse rejection without charging another SQLite demo slot.
+- `npm.cmd test`: 5 passed. `npm.cmd run build`, source secret scan and whitespace checks passed. The trusted runner snapshot remains `omnis-docker-708f42599edf18e730c9`. The actual production widget and Firestore replay protection still need live validation.
+
 # Public demo provider fallback - December 13, 2026
 
 - `.\.venv\Scripts\python.exe -m pytest backend/tests -o addopts= -q`: 113 passed, 3 optional emulator skips. Coverage includes one-slot admission, provider order, Cloudflare-only configuration, HTTP 429 fallback, rejected output, and the Workers AI chat request shape. The tests used doubles and made no provider calls.

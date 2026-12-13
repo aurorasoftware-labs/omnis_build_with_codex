@@ -1,5 +1,9 @@
 # Startup experience - December 13, 2026
 
+- The local public demo requests exact source edits during patch generation to reduce model request and response size. A mocked fallback completed a combined six-file patch; production activation and an actual provider run remain pending.
+
+- A local update adds Cloudflare Turnstile to public live demo admission. Activation requires a widget and its two runtime settings, plus a matching frontend and backend deployment.
+
 - The local public demo now supports ordered provider fallback and Cloudflare Workers AI. Live activation requires deployment and the owner's Workers AI token and account ID. No live provider calls were made for this change.
 
 - The local build serves a four-slide feature introduction from the initial HTML while sign-in initializes. It opens the app as soon as initialization completes and provides a retry if connecting fails. Production deployment is pending.

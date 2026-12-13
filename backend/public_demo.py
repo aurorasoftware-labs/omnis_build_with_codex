@@ -1,5 +1,6 @@
 """Bounded public checkout demonstration and its dedicated model routing."""
 from datetime import datetime, timezone
+from time import time
 from urllib.parse import urlencode
 from typing import Literal
 
@@ -66,13 +67,15 @@ class PublicDemo(BaseSettings):
     def permits(self, base, uid):
         return uid.startswith(LIVE_PREFIX) and self.enabled(base, self.provider_for(uid))
 
-    def routes(self, base):
+    def routes(self, base, stage):
         from backend.router import RouterProvider
 
         for name in self.providers(base):
             selected = base.model_copy(update={"provider": name, "reviewer_provider": name,
                                                "reviewer_model": "", "legacy_model_fallback": False,
-                                               "model_attempts": 1})
+                                               "model_attempts": 1,
+                                               "max_output_tokens": min(base.max_output_tokens, 2600)
+                                               if name == "groq" and stage in {"repair", "review"} else base.max_output_tokens})
             yield name, RouterProvider(selected, cloudflare=self._cloudflare if name == "cloudflare" else None)
 
     def can_manage(self, principal):
@@ -117,14 +120,16 @@ class PublicDemo(BaseSettings):
             used = snapshot.get("used") if snapshot.exists else 0
             require_current(used)
             if used:
-                transaction.set(ref, {"used": 0})
+                transaction.set(ref, {"used": 0}, merge=True)
 
         reset_slot_count(store.db.transaction())
 
-    def reserve(self, store, base, provider=None):
+    def reserve(self, store, base, provider=None, *, challenge_digest=None):
         if not self.enabled(base, provider):
             raise Conflict("The live demo is unavailable. The recorded repair and source explorer are available.")
         exhausted = "The public demo has reached its run limit. View the recorded repair or explore the source."
+        replayed = "This human check was already used. Complete a fresh check to start another live demo."
+        now = int(time())
         if isinstance(store, Store):
             with store.connect() as db:
                 db.execute("BEGIN IMMEDIATE")
@@ -132,6 +137,11 @@ class PublicDemo(BaseSettings):
                 db.execute("INSERT OR IGNORE INTO public_demo_quota (id, used) VALUES (1, 0)")
                 if not db.execute("UPDATE public_demo_quota SET used = used + 1 WHERE id = 1 AND used < ?", (self.total_runs,)).rowcount:
                     raise DemoLimitReached(exhausted)
+                if challenge_digest:
+                    db.execute("CREATE TABLE IF NOT EXISTS public_demo_challenges (digest TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)")
+                    db.execute("DELETE FROM public_demo_challenges WHERE expires_at <= ?", (now,))
+                    if not db.execute("INSERT OR IGNORE INTO public_demo_challenges VALUES (?, ?)", (challenge_digest, now + 300)).rowcount:
+                        raise Conflict(replayed)
             return
 
         ref = store.db.collection("demo_quotas").document("public-checkout")
@@ -142,7 +152,14 @@ class PublicDemo(BaseSettings):
             count = snapshot.get("used") if snapshot.exists else 0
             if count >= self.total_runs:
                 raise DemoLimitReached(exhausted)
-            transaction.set(ref, {"used": count + 1})
+            update = {"used": count + 1}
+            if challenge_digest:
+                quota = snapshot.to_dict() if snapshot.exists else {}
+                redeemed = [entry for entry in quota.get("redeemed_challenges", []) if entry["expires_at"] > now]
+                if any(entry["digest"] == challenge_digest for entry in redeemed):
+                    raise Conflict(replayed)
+                update["redeemed_challenges"] = [*redeemed, {"digest": challenge_digest, "expires_at": now + 300}]
+            transaction.set(ref, update, merge=True)
 
         reserve_slot(store.db.transaction())
 

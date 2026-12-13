@@ -31,6 +31,7 @@ from backend.run_history import proof_statuses
 from backend.sandbox import configured_runner
 from backend.storage import Conflict
 from backend.sqlite_approval_store import SqliteApprovalStore
+from backend.turnstile import Turnstile
 from backend.worker import Worker
 from backend.publication import publication_policy, publish
 from backend.account_keys import account_settings, key_status, save_key, public_preferences
@@ -49,6 +50,10 @@ class ModelKeyInput(BaseModel):
 
 class DemoQuotaReset(BaseModel):
     expected_used: int = Field(ge=0)
+
+
+class DemoChallenge(BaseModel):
+    turnstile_token: SecretStr = SecretStr("")
 
 
 class PublicationInput(ReleaseInput):
@@ -89,6 +94,7 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
     identity, runner = Identity(settings, store), configured_runner(settings)
     github = GitHub(store, settings)
     public_demo = PublicDemo()
+    turnstile = Turnstile()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -173,10 +179,12 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
                 "demo_enabled": identity.demo_available, "demo_live_models": bool(providers) and not exhausted,
                 "demo_live_providers": manual_providers if not exhausted else [], "demo_live_default": default,
                 "demo_live_fallback_order": providers if not exhausted else [],
-                "demo_limit_reached": exhausted, "demo_reset_url": public_demo.reset_url if exhausted else None}
+                "demo_limit_reached": exhausted, "demo_reset_url": public_demo.reset_url if exhausted else None,
+                "demo_turnstile_site_key": turnstile.site_key if turnstile.ready else None}
 
     @app.post("/api/auth/demo")
-    async def demo_login(request: Request, live: bool = False, provider: DemoProvider | None = None):
+    async def demo_login(request: Request, live: bool = False, provider: DemoProvider | None = None,
+                         challenge: DemoChallenge | None = None):
         selected = provider or "auto"
         principal, cookie, lifetime = identity.demo_session(live_provider=selected if live else None)
         if live:
@@ -188,9 +196,11 @@ def create_app(settings: Settings | None = None, start_worker: bool = True) -> F
             try:
                 if await run_in_threadpool(public_demo.exhausted, store):
                     raise DemoLimitReached("The public demo has reached its run limit. View the recorded repair or explore the source.")
+                token = challenge.turnstile_token.get_secret_value() if challenge else ""
+                challenge_digest = await turnstile.verify(token, settings.allowed_origins)
                 if not (await runner.availability())["available"]:
                     raise Conflict("The live demo is unavailable. The recorded repair and source explorer are available.")
-                await run_in_threadpool(public_demo.reserve, store, settings, selected)
+                await run_in_threadpool(public_demo.reserve, store, settings, selected, challenge_digest=challenge_digest)
             except DemoLimitReached as exc:
                 return JSONResponse({"detail": str(exc), "demo_limit_reached": True, "demo_reset_url": public_demo.reset_url}, status_code=429)
         await run_in_threadpool(store.create, live_sample_request() if live else sample_request(), principal.uid)

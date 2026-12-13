@@ -2,6 +2,9 @@
 - [x] Verify the signed-in owner quota reset through the local API.
 - [x] Bundle the six-module invoice fixture with the application and route new live demo sessions to it.
 - [x] Add ordered model fallback and Cloudflare Workers AI for automatic public demo sessions.
+- [x] Add server-verified Turnstile admission for the shared public live-demo quota.
+- [x] Use and validate compact source edits for automatic demo patch generation.
+- [ ] Configure the Turnstile widget and verify admission on the public site after release.
 - [ ] Configure Cloudflare Workers AI credentials and activate the compatible frontend and API release.
 - [ ] Configure the owner UID and deploy the matching public-demo update.
 - [ ] Capture a live multi-file repair with the original tests preserved and restricted-runner evidence.

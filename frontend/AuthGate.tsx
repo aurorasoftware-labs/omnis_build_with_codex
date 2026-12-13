@@ -3,6 +3,7 @@ import { Hexagon, ShieldCheck, LockKeyhole, Search, LoaderCircle } from 'lucide-
 import { api, ApiError, clearApiCache } from './api';
 import { AuthContext, type User } from './auth-context';
 import { ThemeToggle } from './Theme';
+import DemoTurnstile from './DemoTurnstile';
 
 type DemoStatus = { demo_limit_reached?: boolean; demo_reset_url?: string | null };
 const DEMO_PROVIDERS = { groq: 'Groq', openrouter: 'OpenRouter', cloudflare: 'Cloudflare', gemini: 'Gemini' };
@@ -22,6 +23,9 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [demoProviders, setDemoProviders] = useState<DemoProvider[]>([]);
   const [limitReached, setLimitReached] = useState(false);
   const [demoResetLink, setDemoResetLink] = useState('');
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileAttempt, setTurnstileAttempt] = useState(0);
   const [user, setUser] = useState<User | null>(null);
   const [register, setRegister] = useState(false);
   const [email, setEmail] = useState('');
@@ -40,11 +44,13 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         const config = await api<DemoStatus & {
           mode: string; demo_enabled: boolean; demo_live_models?: boolean;
           demo_live_fallback_order?: DemoProvider[];
+          demo_turnstile_site_key?: string | null;
         }>('/auth/config', { signal });
         if (signal.aborted) return;
         setMode(config.mode); setDemoEnabled(config.demo_enabled); setLiveDemoEnabled(Boolean(config.demo_live_models));
         setLimitReached(Boolean(config.demo_limit_reached)); setDemoResetLink(resetLink(config));
         setDemoProviders(config.demo_live_fallback_order ?? []);
+        setTurnstileSiteKey(config.demo_turnstile_site_key ?? '');
         if (config.mode === 'firebase') await (await import('./firebaseClient')).ready();
         if (signal.aborted) return;
         try {
@@ -87,18 +93,26 @@ export default function AuthGate({ children }: { children: ReactNode }) {
     clearApiCache(); setUser(null);
   }
   async function enterDemo(live = false) {
+    if (live && turnstileSiteKey && !turnstileToken) return;
     setBusy(true); setError('');
     try {
       if (mode === 'firebase') await (await import('./firebaseClient')).logout();
       clearApiCache();
-      setUser(await api<User>(live ? '/auth/demo?live=true' : '/auth/demo', { method: 'POST' }));
+      const body = live && turnstileSiteKey ? JSON.stringify({ turnstile_token: turnstileToken }) : undefined;
+      setUser(await api<User>(live ? '/auth/demo?live=true' : '/auth/demo', { method: 'POST', body }));
       setPassword('');
     } catch (err) {
       const status = err instanceof ApiError ? err.payload as DemoStatus | null | undefined : null;
       if (live && status?.demo_limit_reached) {
         setLimitReached(true); setDemoResetLink(resetLink(status)); setLiveDemoEnabled(false);
       } else setError((err as Error).message);
-    } finally { setBusy(false); }
+    } finally {
+      if (live && turnstileSiteKey) {
+        setTurnstileToken('');
+        setTurnstileAttempt(attempt => attempt + 1);
+      }
+      setBusy(false);
+    }
   }
   async function google() { setBusy(true); setError(''); try { await (await import('./firebaseClient')).google(); await api('/auth/logout-demo', { method: 'POST' }); setUser(await api<User>('/auth/me')); } catch (err) { setError((err as Error).message); } finally { setBusy(false); } }
   async function reset() { if (!email) { setError('Enter your email first.'); return; } try { await (await import('./firebaseClient')).reset(email); setError('If this address can receive a reset email, Firebase will send one.'); } catch { setError('Unable to request a password reset. Check Firebase configuration.'); } }
@@ -115,7 +129,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       {demoEnabled && <button className="button ghost" type="button" disabled={busy} onClick={() => void enterDemo()}><Search size={17} />Explore demo workspace</button>}
       {demoEnabled && liveDemoEnabled && <>
         {demoProviders.length > 0 && <p>Automatic provider order · {demoProviders.map(provider => DEMO_PROVIDERS[provider]).join(' → ')}</p>}
-        <button className="button ghost" type="button" disabled={busy} onClick={() => void enterDemo(true)}><LockKeyhole size={17} />Run live demo</button>
+        {turnstileSiteKey && <DemoTurnstile key={turnstileAttempt} siteKey={turnstileSiteKey} onToken={setTurnstileToken} />}
+        <button className="button ghost" type="button" disabled={busy || Boolean(turnstileSiteKey && !turnstileToken)} onClick={() => void enterDemo(true)}><LockKeyhole size={17} />Run live demo</button>
       </>}
       {limitReached && <div role="status">
         <p>The live demo has used all its available runs.</p>

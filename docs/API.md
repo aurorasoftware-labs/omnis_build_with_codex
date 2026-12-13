@@ -35,6 +35,7 @@ Release requires recomputed verified evidence, an awaiting-release state and the
 
 - `POST /api/auth/demo`: create a signed guest session and queue its real bundled sample. No account credential is required; the auth rate limit applies. Guest AI is disabled by default.
 - `POST /api/auth/demo?live=true`: reserve one shared slot for the bundled invoice demo. Each model stage tries the configured providers in the order returned by `GET /api/auth/config` in `demo_live_fallback_order`. A legacy explicit `provider` query still creates a single-provider session. Guests can approve isolated execution and prepare a downloadable release.
+- If Turnstile is configured, `GET /api/auth/config` includes `demo_turnstile_site_key` and live guest admission requires a JSON body with `turnstile_token`. The API validates the action and hostname before admitting the guest and consumes the challenge with the quota reservation.
 - `GET /api/demo/quota` and `POST /api/demo/quota/reset`: signed-in owner-only controls, configured by `OMNIS_PUBLIC_DEMO_ADMIN_UID`. Reset requires the previously read `expected_used` value and returns 409 if the counter changed. Guests and other signed-in accounts cannot operate these routes.
 - `POST /api/auth/logout-demo`: clear only the guest cookie after normal sign-in. Normal logout clears both cookie types.
 - `GET /api/model-options`: authenticated, non-secret provider/model catalog. Keys are never returned.

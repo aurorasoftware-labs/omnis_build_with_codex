@@ -16,12 +16,15 @@ import pytest
 from backend.auth import Identity
 from backend.cloudflare_ai import CloudflareAI
 from backend.contracts import NormalizedIssue
+from backend.demo_repair import DemoRepairEdits
 from backend.main import create_app
 from backend.public_demo import LIVE_PREFIX, TWO_FILE_DEMO_REVISION, PublicDemo, live_sample_request
 from backend.invoice_demo_fixture import INVOICE_REPOSITORY, invoice_fixture_index
 from backend.repository import fixture_index
 from backend.router import ProviderResponseError, RouterProvider
+from backend.turnstile import ACTION, VERIFY_URL
 from backend.worker import Worker
+from backend.tests.test_repair import RunnerDouble
 from backend.tests.test_workflow import REQUEST, TestProvider, settings
 
 
@@ -112,7 +115,7 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
     monkeypatch.delenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", raising=False)
     monkeypatch.setenv("OMNIS_CLOUDFLARE_ACCOUNT_ID", "1" * 32)
     monkeypatch.setenv("OMNIS_CLOUDFLARE_API_TOKEN", "unit-test-cloudflare")
-    runner = SimpleNamespace(availability=AsyncMock(return_value={"available": True}))
+    runner = RunnerDouble()
     monkeypatch.setattr("backend.main.configured_runner", lambda _: runner)
     model_calls = []
     paths = {"invoice.py", "line_items.py", "money.py", "promotions.py", "shipping.py", "taxes.py"}
@@ -133,6 +136,28 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
                 raise ValueError("test-only invalid output")
         else:
             assert name == selected_provider
+        if stage == "repair":
+            assert schema is DemoRepairEdits
+            assert "diagnosis" not in context
+            assert len(context["baseline_tests"]["stdout_tail"]) <= 1800
+            fixes = {
+                "invoice.py": ("- self.discount_cents + self.delivery_cents", "- self.discount_cents + self.delivery_cents + self.tax_cents"),
+                "line_items.py": ("extended = item.unit_cents", "extended = item.unit_cents * item.quantity"),
+                "money.py": ("rounding=ROUND_DOWN", "rounding='ROUND_HALF_UP'"),
+                "promotions.py": ("percentage(cart.gross_cents,", "percentage(cart.eligible_cents,"),
+                "shipping.py": ("if cart.gross_cents >=", "if cart.gross_cents - discount.total_cents >="),
+                "taxes.py": ("base = cart.taxable_cents", "base = cart.taxable_cents - discount.taxable_share_cents"),
+            }
+            edits = [{"path": file["path"], "original_sha256": file["sha256"],
+                      "old": fixes[file["path"]][0], "new": fixes[file["path"]][1]}
+                     for file in context["repository"]["files"] if file["path"] in fixes]
+            if name == "cloudflare":
+                edits[0]["old"] = "excerpt missing from the snapshot"
+            return schema(summary="Restore invoice calculation rules.", edits=edits), {"provider": name}
+        if stage == "review":
+            assert context["actual_patch"]["changed_files"]
+            return schema(decision="approve", summary="The recorded evidence supports the repair scope.", concerns=[],
+                          required_corrections=[], tests_adequate=True), {"provider": name}
         result, usage = await TestProvider().generate(stage, context, schema)
         usage["provider"] = name
         data = result.model_dump()
@@ -184,6 +209,13 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
         approval = visitor.post(f"/api/runs/{live['id']}/approve",
                                 json={"plan_hash": run["artifacts"]["plan"]["sha256"]})
         assert approval.json()["state"] == "SANDBOX_INITIALIZATION"
+        if selected_provider == "auto":
+            asyncio.run(Worker(app.state.store, settings, runner=runner).process(live["id"]))
+            finished = visitor.get(f"/api/runs/{live['id']}").json()
+            assert finished["state"] == "AWAITING_RELEASE_APPROVAL", finished["error"]
+            assert {change["path"] for change in finished["artifacts"]["patch"]["data"]["changes"]} == paths
+            assert [(item["stage"], item["provider"]) for item in finished["usage"]][-2:] == [("repair", "gemini"), ("review", "cloudflare")]
+            assert runner.calls == 2
 
     with TestClient(create_app(settings, start_worker=False)) as another:
         config = another.get("/api/auth/config").json()
@@ -313,3 +345,45 @@ def test_quota_reset_is_owner_only_and_preserves_existing_demo_runs(settings, mo
             next_guest.post("/api/auth/demo?live=true").raise_for_status()
             assert next_guest.get("/api/runs").json()[0]["id"] != run_id
         assert owner.get("/api/demo/quota").json() == {"used": 1, "limit": 1}
+
+
+def test_live_demo_requires_a_verified_single_use_turnstile_challenge(settings, monkeypatch):
+    settings.groq_api_key = SecretStr("unit-test-groq")
+    settings.allowed_origins = "https://omnis.example.test"
+    monkeypatch.setenv("OMNIS_PUBLIC_DEMO_TOTAL_RUNS", "2")
+    monkeypatch.delenv("OMNIS_PUBLIC_DEMO_EXPIRES_AT", raising=False)
+    monkeypatch.setenv("OMNIS_TURNSTILE_SITE_KEY", "unit-test-site-key")
+    monkeypatch.setenv("OMNIS_TURNSTILE_SECRET_KEY", "unit-test-secret-key")
+    runner = SimpleNamespace(availability=AsyncMock(return_value={"available": True}))
+    monkeypatch.setattr("backend.main.configured_runner", lambda _: runner)
+    calls = []
+    response = {"success": True, "action": "wrong-action", "hostname": "omnis.example.test"}
+
+    def siteverify(request):
+        assert str(request.url) == VERIFY_URL
+        assert b"secret=unit-test-secret-key" in request.content
+        calls.append(request)
+        return httpx.Response(200, json=response)
+
+    original_client = httpx.AsyncClient
+    monkeypatch.setattr("backend.turnstile.httpx.AsyncClient", lambda **kwargs:
+                        original_client(transport=httpx.MockTransport(siteverify), **kwargs))
+    app = create_app(settings, start_worker=False)
+    admission = "/api/auth/demo?live=true"
+    body = {"turnstile_token": "unit-test-challenge"}
+    with TestClient(app) as guest, TestClient(app) as other:
+        config = guest.get("/api/auth/config")
+        assert config.json()["demo_turnstile_site_key"] == "unit-test-site-key"
+        assert "unit-test-secret-key" not in config.text
+        assert guest.post("/api/auth/demo").status_code == 200
+        assert guest.post(admission).status_code == 403
+        assert calls == []
+        assert guest.post(admission, json=body).status_code == 403
+        response.update(action=ACTION, hostname="untrusted.example.test")
+        assert guest.post(admission, json=body).status_code == 403
+        runner.availability.assert_not_awaited()
+        assert PublicDemo().used(app.state.store) == 0
+        response.update(hostname="omnis.example.test")
+        guest.post(admission, json=body).raise_for_status()
+        assert other.post(admission + "&provider=groq", json=body).status_code == 409
+        assert PublicDemo().used(app.state.store) == 1

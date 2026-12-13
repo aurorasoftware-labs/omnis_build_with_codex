@@ -1,5 +1,13 @@
 # OMNIS decisions
 
+## December 13 - Public demo patch output
+
+Request exact before/after source excerpts for automatic public demo repairs. Validate unique, non-overlapping edits against the approved original snapshot and fall back if validation fails. Assemble replacements for the existing patch, isolated test and proof workflow. Keep full test evidence in storage and send brief excerpts to the demo models.
+
+## December 13 - Public demo human check
+
+Validate Turnstile on the server for public live demo admission. Bind the result to the live-demo action and an allowed frontend hostname. Store an expiring challenge digest with the same quota transaction so concurrent validations cannot reserve extra slots. Enable the integration through the public site key and server-only secret key.
+
 ## December 13 - Automatic public-demo model routing
 
 Try Groq, OpenRouter, Cloudflare Workers AI and Gemini in order for each model stage of the fixed public fixture. Skip missing credentials, use one attempt per provider, validate responses before acceptance and record the actual provider. Keep existing explicit-provider sessions and signed-in account routing compatible. Keep Workers AI credentials in server runtime settings outside trusted runner inputs.

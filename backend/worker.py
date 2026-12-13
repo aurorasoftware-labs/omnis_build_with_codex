@@ -6,8 +6,9 @@ from pydantic import SecretStr
 
 from backend.config import Settings
 from backend.contracts import ACTIVE_STATES, Diagnosis, NormalizedIssue, Plan, Repair, Review, State
+from backend.demo_repair import DemoRepairEdits, concise_demo_context, demo_test_excerpt, patch_from_demo_edits
 from backend.models import ModelProvider
-from backend.router import ProviderResponseError, RouterProvider
+from backend.router import ProviderOutputError, ProviderResponseError, RouterProvider
 from backend.patching import prepare_patch, repaired_files
 from backend.proof import build_proof
 from backend.sandbox import configured_runner, RunnerUnavailable
@@ -65,13 +66,13 @@ class Worker:
                 "static_findings": [f for f in findings if f['path'] in {s['path'] for s in selected}],
                 "test_status": "NOT_RUN"}
 
-    async def model_stage(self, run_id: str, stage: str, context: dict, schema):
+    async def model_stage(self, run_id: str, stage: str, context: dict, schema, *, validate=None):
         execution = self.store.agent_start(run_id, stage)
         try:
             if not self.custom_provider:
                 run = self.store.get(run_id)
                 if run["owner_uid"].startswith(AUTO_DEMO_PREFIX):
-                    output, usage = await self.demo_model_stage(run, stage, context, schema)
+                    output, usage = await self.demo_model_stage(run, stage, context, schema, validate=validate)
                 else:
                     selected = effective_settings(self.public_demo.model_settings(
                         self.store, self.settings, run["owner_uid"], fixed_fixture=is_demo_sample(run)),
@@ -89,17 +90,26 @@ class Worker:
             self.store.agent_finish(execution, "FAILED", "Model request or output validation failed.")
             raise
 
-    async def demo_model_stage(self, run, stage, context, schema):
+    async def demo_model_stage(self, run, stage, context, schema, *, validate=None):
         if not (is_demo_sample(run) and self.public_demo.permits(self.settings, run["owner_uid"])):
             raise ValueError("Automatic demo routing is unavailable for this investigation.")
         failed = []
-        for name, provider in self.public_demo.routes(self.settings):
+        for name, provider in self.public_demo.routes(self.settings, stage):
             if failed and self.store.get(run["id"])["state"] == State.CANCELLED:
                 raise Conflict("Demo run was cancelled before the next provider attempt.")
             try:
                 output, usage = await provider.generate(stage, context, schema)
+                if validate is not None:
+                    output = validate(output)
             except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
-                reason = f"HTTP {exc.status_code}" if isinstance(exc, ProviderResponseError) else "request or output rejected"
+                if isinstance(exc, ProviderResponseError):
+                    reason = f"HTTP {exc.status_code}"
+                elif isinstance(exc, ProviderOutputError):
+                    reason = str(exc)
+                elif isinstance(exc, httpx.TimeoutException):
+                    reason = "request timed out"
+                else:
+                    reason = "request or output rejected"
                 failed.append(f"{name} ({reason})")
                 continue
             if failed:
@@ -235,7 +245,7 @@ class Worker:
             if run and run["state"] in ACTIVE_STATES:
                 # Only our own validation errors are exposed; transport/provider bodies
                 # may contain credentials or source and must not appear in the UI.
-                message = str(exc) if type(exc) is ValueError or isinstance(exc, (RunnerUnavailable, ProviderResponseError)) else "Investigation failed. Check connectivity and backend configuration; no unvalidated result was accepted."
+                message = str(exc) if type(exc) is ValueError or isinstance(exc, (RunnerUnavailable, ProviderResponseError, ProviderOutputError)) else "Investigation failed. Check connectivity and backend configuration; no unvalidated result was accepted."
                 try:
                     self.store.transition(run_id, State(run["state"]), State.FAILED, message, error=message)
                 except Conflict:
@@ -308,10 +318,17 @@ class Worker:
                               f"Baseline captured: exit {baseline['exit_code']}, {baseline['counts']['tests']} tests. Requesting approved source replacements.",
                               ("baseline_tests", baseline))
         context = self.context(run, index)
-        context.update({"approved_plan": plan, "diagnosis": run["artifacts"]["diagnosis"]["data"],
-                        "baseline_tests": {**baseline, "stdout": baseline["stdout"][-12000:]}})
-        repair = await self.model_stage(run_id, "repair", context, Repair)
-        patch = prepare_patch(index, plan, repair)
+        automatic_demo = not self.custom_provider and run["owner_uid"].startswith(AUTO_DEMO_PREFIX)
+        if automatic_demo:
+            context = concise_demo_context(context)
+            context.update(approved_plan=plan, baseline_tests=demo_test_excerpt(baseline))
+            patch = await self.model_stage(run_id, "repair", context, DemoRepairEdits,
+                                           validate=lambda proposal: patch_from_demo_edits(index, plan, proposal))
+        else:
+            context.update({"approved_plan": plan, "diagnosis": run["artifacts"]["diagnosis"]["data"],
+                            "baseline_tests": {**baseline, "stdout": baseline["stdout"][-12000:]}})
+            repair = await self.model_stage(run_id, "repair", context, Repair)
+            patch = prepare_patch(index, plan, repair)
         self.store.transition(run_id, State.REPAIR_EXECUTION, State.TEST_EXECUTION,
                               f"Validated targeted patch for {len(patch['changes'])} files. Shared repository is unchanged. Running patched snapshot in Docker.", ("patch", patch))
         tests = await self.action_stage(run_id, "testing", lambda: self.runner.execute(repaired_files(index, patch), cancelled))
@@ -323,9 +340,11 @@ class Worker:
         # Fresh context: deliberately omit repair reasoning and diagnosis claims.
         # Supply objective issue/source/patch/execution evidence to the reviewer.
         review_context = self.context(run, index)
+        if automatic_demo:
+            review_context = concise_demo_context(review_context)
         review_context.update({"actual_patch": {"diff": patch["diff"], "patch_sha256": patch["patch_sha256"], "changed_files": [c["path"] for c in patch["changes"]]},
-                               "baseline": {**baseline, "stdout": baseline["stdout"][-16000:]},
-                               "post_change_tests": {**tests, "stdout": tests["stdout"][-16000:]},
+                               "baseline": demo_test_excerpt(baseline) if automatic_demo else {**baseline, "stdout": baseline["stdout"][-16000:]},
+                               "post_change_tests": demo_test_excerpt(tests) if automatic_demo else {**tests, "stdout": tests["stdout"][-16000:]},
                                "security": security, "test_status": "EXECUTED: inspect captured results, do not assume success"})
         review = await self.model_stage(run_id, "review", review_context, Review)
         review_usage = next((entry for entry in reversed(self.store.get(run_id)["usage"]) if entry["stage"] == "review"), {})

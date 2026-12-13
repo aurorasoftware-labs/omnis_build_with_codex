@@ -19,8 +19,11 @@ Do not invent a bug to fill the schema. Static findings may have benign causes.
 issue: normalize expected/actual behavior, reproduction and missing information.
 diagnosis: cite inspected lines, alternatives and uncertainty.
 plan: propose minimal changes to inspected source, risks and required tests.
-repair: return full replacement contents ONLY for approved source paths and
-their original SHA-256 hashes. Preserve original tests and test configuration.
+repair: edit ONLY approved source paths and include their original SHA-256
+hashes. With a replacements schema return complete files. With an edits schema
+return the smallest exact old excerpt that occurs once and its new text.
+All excerpts must match the original source, never a prior edit. Preserve tests
+and test configuration.
 review: independently assess the issue, original source, patch and actual
 execution evidence. You have a fresh context, not the repair conversation.
 Reject unsupported success claims, weak tests, missed root causes and unrelated
@@ -33,6 +36,10 @@ class ProviderResponseError(ValueError):
     def __init__(self, provider: str, status_code: int):
         self.status_code = status_code
         super().__init__(f"{provider} request failed (HTTP {status_code}). Check key, quota and schema support.")
+
+
+class ProviderOutputError(ValueError):
+    pass
 
 
 class RouterProvider:
@@ -102,15 +109,19 @@ class RouterProvider:
                     break
         if provider == "gemini":
             candidates = result.get("candidates", [])
+            if candidates and candidates[0].get("finishReason") == "MAX_TOKENS":
+                raise ProviderOutputError("Gemini reached its output token limit.")
             if not candidates or candidates[0].get("finishReason") not in {"STOP", None}:
-                raise ValueError("Gemini did not return a complete accepted response.")
+                raise ProviderOutputError("Gemini did not return a complete accepted response.")
             text = "".join(p.get("text", "") for p in candidates[0]["content"]["parts"] if not p.get("thought"))
             tokens = result.get("usageMetadata", {})
             usage = {"prompt_tokens": tokens.get("promptTokenCount"), "completion_tokens": tokens.get("candidatesTokenCount")}
         else:
             choice = result["choices"][0]
+            if choice.get("finish_reason") == "length":
+                raise ProviderOutputError("The model reached its output token limit.")
             if choice.get("finish_reason") != "stop" or choice["message"].get("refusal"):
-                raise ValueError("Model declined or did not complete its output.")
+                raise ProviderOutputError("The model declined or did not complete its output.")
             text, usage = choice["message"]["content"], result.get("usage", {})
         usage.update({"model": model, "provider": provider, "prompt_version": "2", "cost_usd": None})
         return schema.model_validate(json.loads(text)), usage
