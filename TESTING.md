@@ -1,3 +1,8 @@
+# Split demo repair fallback - December 13, 2026
+
+- An offline check of the bundled invoice snapshot validated the three scoped batches, rejected cross-batch edits, and assembled one approved six-file patch. Python syntax and `git diff --check` passed. The fixture was read as text.
+- Automatic approval review blocked the integration-suite runs because of an unexpected Google connection. New mocked cases for split fallback and rate-limit-only exhaustion remain unverified in that suite.
+
 # Compact public-demo repair - December 13, 2026
 
 - `.\.venv\Scripts\python.exe -m pytest backend/tests -o addopts= -q`: 114 passed, 3 optional emulator skips. The public demo test reached release approval with a combined six-file patch after rejecting a provider's unmatched excerpt. Provider and runner doubles were used. Source secret and whitespace checks passed, and the trusted snapshot hash is unchanged.

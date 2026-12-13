@@ -1,5 +1,9 @@
 # OMNIS decisions
 
+## December 13 - Batch fallback for the public invoice repair
+
+Keep one compact repair request as the first path through the configured provider chain. After the chain is exhausted, allow smaller approved invoice batches for request size or unusable output. Validate each batch against its own approved source paths and combine successful edits before running the normal tests and proof workflow. Rate limiting alone does not trigger the batch fallback.
+
 ## December 13 - Public demo patch output
 
 Request exact before/after source excerpts for automatic public demo repairs. Validate unique, non-overlapping edits against the approved original snapshot and fall back if validation fails. Assemble replacements for the existing patch, isolated test and proof workflow. Keep full test evidence in storage and send brief excerpts to the demo models.

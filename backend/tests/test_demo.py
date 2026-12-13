@@ -105,8 +105,11 @@ def test_demo_disabled_or_missing_signing_key(settings, enabled, key):
         assert client.post("/api/auth/demo").status_code == 503
 
 
-@pytest.mark.parametrize("selected_provider", ["groq", "gemini", "openrouter", "auto"])
-def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkeypatch, selected_provider):
+@pytest.mark.parametrize(("selected_provider", "repair_mode"), [
+    ("groq", None), ("gemini", None), ("openrouter", None),
+    ("auto", None), ("auto", "split"), ("auto", "rate-limit"),
+])
+def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkeypatch, selected_provider, repair_mode):
     for name in ("groq", "gemini", "openrouter"):
         setattr(settings, name + "_api_key", SecretStr(f"unit-test-{name}"))
     monkeypatch.setenv("OMNIS_PUBLIC_DEMO_PROVIDER", "groq")
@@ -118,6 +121,7 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
     runner = RunnerDouble()
     monkeypatch.setattr("backend.main.configured_runner", lambda _: runner)
     model_calls = []
+    repair_scopes = []
     paths = {"invoice.py", "line_items.py", "money.py", "promotions.py", "shipping.py", "taxes.py"}
     index = invoice_fixture_index()
     github = AsyncMock(side_effect=AssertionError("The bundled invoice should not fetch GitHub"))
@@ -127,9 +131,19 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
         name, _, _, key = provider.selection(stage)
         assert key == f"unit-test-{name}"
         assert provider.settings.model_attempts == 1
-        assert paths | {"test_invoice_pipeline.py"} <= {file["path"] for file in context["repository"]["files"]}
+        batch = context.get("repair_batch")
+        included = {file["path"] for file in context["repository"]["files"]}
+        if batch:
+            batch_targets = {change["path"] for change in context["approved_plan"]["changes"]}
+            assert included & paths == batch_targets
+            assert "test_invoice_pipeline.py" in included
+            assert len(batch["prior_validated_edits"]) == (0, 2, 5)[batch["number"] - 1]
+        else:
+            assert paths | {"test_invoice_pipeline.py"} <= included
         model_calls.append((stage, name))
         if selected_provider == "auto":
+            if stage == "repair" and repair_mode and not batch:
+                raise ProviderResponseError(name, 413 if repair_mode == "split" else 429)
             if name in {"groq", "openrouter"}:
                 raise ProviderResponseError(name, 429)
             if name == "cloudflare" and stage == "diagnosis":
@@ -137,6 +151,7 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
         else:
             assert name == selected_provider
         if stage == "repair":
+            repair_scopes.append(included & paths)
             assert schema is DemoRepairEdits
             assert "diagnosis" not in context
             assert len(context["baseline_tests"]["stdout_tail"]) <= 1800
@@ -212,10 +227,23 @@ def test_live_demo_uses_one_fixed_run_with_durable_shared_quota(settings, monkey
         if selected_provider == "auto":
             asyncio.run(Worker(app.state.store, settings, runner=runner).process(live["id"]))
             finished = visitor.get(f"/api/runs/{live['id']}").json()
-            assert finished["state"] == "AWAITING_RELEASE_APPROVAL", finished["error"]
-            assert {change["path"] for change in finished["artifacts"]["patch"]["data"]["changes"]} == paths
-            assert [(item["stage"], item["provider"]) for item in finished["usage"]][-2:] == [("repair", "gemini"), ("review", "cloudflare")]
-            assert runner.calls == 2
+            split_recorded = any("smaller batches" in event["message"] for event in finished["events"])
+            assert split_recorded == (repair_mode == "split")
+            if repair_mode == "rate-limit":
+                assert finished["state"] == "FAILED"
+                assert "HTTP 429" in finished["error"]
+                assert "patch" not in finished["artifacts"]
+                assert runner.calls == 1
+            else:
+                assert finished["state"] == "AWAITING_RELEASE_APPROVAL", finished["error"]
+                assert {change["path"] for change in finished["artifacts"]["patch"]["data"]["changes"]} == paths
+                expected_scopes = [{"line_items.py", "money.py"}, {"promotions.py", "shipping.py", "taxes.py"}, {"invoice.py"}]
+                if repair_mode != "split":
+                    expected_scopes = [paths]
+                assert repair_scopes == [scope for scope in expected_scopes for _ in range(2)]
+                expected_usage = [("repair", "gemini")] * len(expected_scopes) + [("review", "cloudflare")]
+                assert [(item["stage"], item["provider"]) for item in finished["usage"]][-len(expected_usage):] == expected_usage
+                assert runner.calls == 2
 
     with TestClient(create_app(settings, start_worker=False)) as another:
         config = another.get("/api/auth/config").json()

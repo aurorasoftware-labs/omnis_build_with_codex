@@ -39,7 +39,9 @@ class ProviderResponseError(ValueError):
 
 
 class ProviderOutputError(ValueError):
-    pass
+    def __init__(self, message: str, *, token_limit: bool = False):
+        super().__init__(message)
+        self.token_limit = token_limit
 
 
 class RouterProvider:
@@ -110,7 +112,7 @@ class RouterProvider:
         if provider == "gemini":
             candidates = result.get("candidates", [])
             if candidates and candidates[0].get("finishReason") == "MAX_TOKENS":
-                raise ProviderOutputError("Gemini reached its output token limit.")
+                raise ProviderOutputError("Gemini reached its output token limit.", token_limit=True)
             if not candidates or candidates[0].get("finishReason") not in {"STOP", None}:
                 raise ProviderOutputError("Gemini did not return a complete accepted response.")
             text = "".join(p.get("text", "") for p in candidates[0]["content"]["parts"] if not p.get("thought"))
@@ -119,7 +121,7 @@ class RouterProvider:
         else:
             choice = result["choices"][0]
             if choice.get("finish_reason") == "length":
-                raise ProviderOutputError("The model reached its output token limit.")
+                raise ProviderOutputError("The model reached its output token limit.", token_limit=True)
             if choice.get("finish_reason") != "stop" or choice["message"].get("refusal"):
                 raise ProviderOutputError("The model declined or did not complete its output.")
             text, usage = choice["message"]["content"], result.get("usage", {})

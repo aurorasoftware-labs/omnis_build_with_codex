@@ -4,6 +4,7 @@
 - [x] Add ordered model fallback and Cloudflare Workers AI for automatic public demo sessions.
 - [x] Add server-verified Turnstile admission for the shared public live-demo quota.
 - [x] Use and validate compact source edits for automatic demo patch generation.
+- [x] Add a split-patch fallback for size or output failures in the approved public invoice demo.
 - [ ] Configure the Turnstile widget and verify admission on the public site after release.
 - [ ] Configure Cloudflare Workers AI credentials and activate the compatible frontend and API release.
 - [ ] Configure the owner UID and deploy the matching public-demo update.

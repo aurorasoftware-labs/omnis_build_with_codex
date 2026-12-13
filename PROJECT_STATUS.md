@@ -1,5 +1,7 @@
 # Startup experience - December 13, 2026
 
+- The deployed compact public demo repair succeeded in a run reported by the owner. A local update adds three smaller repair batches as a fallback while preserving one investigation and one combined patch. The batch fallback has not been deployed.
+
 - The local public demo requests exact source edits during patch generation to reduce model request and response size. A mocked fallback completed a combined six-file patch; production activation and an actual provider run remain pending.
 
 - A local update adds Cloudflare Turnstile to public live demo admission. Activation requires a widget and its two runtime settings, plus a matching frontend and backend deployment.

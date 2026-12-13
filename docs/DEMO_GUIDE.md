@@ -10,6 +10,8 @@ The invoice spans six production modules covering unit-price rounding, quantity 
 
 The public demo tries Groq, OpenRouter, Cloudflare Workers AI and Gemini in order at each model stage. The activity log records failed attempts when a fallback succeeds, and successful stages record the provider and model in usage evidence.
 
+Patch generation first tries the full approved repair as one compact model request. If the provider chain cannot handle its size or produce valid edits, OMNIS can retry the approved invoice changes in smaller batches for pricing, discounts and charges, and invoice reconciliation. It combines successful edits into one patch and runs verification once against that patch. An exhausted chain of rate-limit responses alone does not start batch retries.
+
 To protect live demo slots, create a Managed Turnstile widget in Cloudflare for `auroraomnis.pages.dev` and configure `OMNIS_TURNSTILE_SITE_KEY` and `OMNIS_TURNSTILE_SECRET_KEY` in Render. Deploy the matching frontend and API. The public demo endpoint verifies the challenge with Cloudflare before reserving a slot. The source explorer, recorded repair, and signed-in workflow use their existing entry points.
 
 Do not present policy-unit-test doubles as live AI or Docker results. Use the recorded Python repair `5a232125-e64c-4b2c-9533-f8ed9500a6ea` as historical proof. It changed four failing tests out of eight to eight passing with independent review and verified export integrity.

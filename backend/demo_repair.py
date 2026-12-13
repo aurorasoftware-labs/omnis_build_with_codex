@@ -5,6 +5,13 @@ from backend.contracts import Repair, Replacement, StrictOutput
 from backend.patching import prepare_patch
 
 
+INVOICE_BATCHES = (
+    frozenset({"money.py", "line_items.py"}),
+    frozenset({"promotions.py", "shipping.py", "taxes.py"}),
+    frozenset({"invoice.py"}),
+)
+
+
 class SourceEdit(StrictOutput):
     path: str = Field(min_length=1, max_length=240)
     original_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -56,3 +63,22 @@ def demo_test_excerpt(report: dict) -> dict:
     details = {key: report[key] for key in ("exit_code", "counts", "timed_out") if key in report}
     details["stdout_tail"] = report["stdout"][-1800:]
     return details
+
+
+def demo_repair_batches(plan: dict) -> list[dict]:
+    approved = {change["path"] for change in plan["changes"]}
+    if not approved.issubset(frozenset.union(*INVOICE_BATCHES)):
+        return []
+    return [{**plan, "changes": [change for change in plan["changes"] if change["path"] in paths]}
+            for paths in INVOICE_BATCHES if paths & approved]
+
+
+def demo_batch_context(context: dict, plan: dict, batch_number: int, total: int, previous: list[SourceEdit]) -> dict:
+    targets = {change["path"] for change in plan["changes"]}
+    repository = context["repository"]
+    return {**context, "approved_plan": plan,
+            "repository": {**repository, "files": [file for file in repository["files"]
+                                                    if file["path"] in targets or file["is_test"] or file["path"] == "README.md"]},
+            "repair_batch": {"number": batch_number, "total": total,
+                             "prior_validated_edits": [{"path": edit.path, "new_excerpt": edit.new[:320]}
+                                                       for edit in previous]}}

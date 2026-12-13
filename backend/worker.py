@@ -6,7 +6,8 @@ from pydantic import SecretStr
 
 from backend.config import Settings
 from backend.contracts import ACTIVE_STATES, Diagnosis, NormalizedIssue, Plan, Repair, Review, State
-from backend.demo_repair import DemoRepairEdits, concise_demo_context, demo_test_excerpt, patch_from_demo_edits
+from backend.demo_repair import (DemoRepairEdits, concise_demo_context, demo_batch_context, demo_repair_batches,
+                                 demo_test_excerpt, patch_from_demo_edits)
 from backend.models import ModelProvider
 from backend.router import ProviderOutputError, ProviderResponseError, RouterProvider
 from backend.patching import prepare_patch, repaired_files
@@ -20,6 +21,12 @@ from backend.model_settings import effective_settings, resolved_choice
 from backend.public_demo import AUTO_DEMO_PREFIX, DEMO_REPOSITORY, TWO_FILE_DEMO_REVISION, LIVE_PREFIX, PublicDemo, is_demo_sample
 
 logger = logging.getLogger(__name__)
+
+
+class DemoProvidersExhausted(ValueError):
+    def __init__(self, message: str, *, can_split: bool):
+        super().__init__(message)
+        self.can_split = can_split
 
 
 def validate_citations(diagnosis: Diagnosis, index: dict):
@@ -94,6 +101,7 @@ class Worker:
         if not (is_demo_sample(run) and self.public_demo.permits(self.settings, run["owner_uid"])):
             raise ValueError("Automatic demo routing is unavailable for this investigation.")
         failed = []
+        can_split = False
         for name, provider in self.public_demo.routes(self.settings, stage):
             if failed and self.store.get(run["id"])["state"] == State.CANCELLED:
                 raise Conflict("Demo run was cancelled before the next provider attempt.")
@@ -104,19 +112,22 @@ class Worker:
             except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
                 if isinstance(exc, ProviderResponseError):
                     reason = f"HTTP {exc.status_code}"
+                    can_split |= exc.status_code in {413, 422}
                 elif isinstance(exc, ProviderOutputError):
                     reason = str(exc)
+                    can_split |= exc.token_limit
                 elif isinstance(exc, httpx.TimeoutException):
                     reason = "request timed out"
                 else:
                     reason = "request or output rejected"
+                    can_split |= not isinstance(exc, httpx.HTTPError)
                 failed.append(f"{name} ({reason})")
                 continue
             if failed:
                 self.store.note(run["id"], f"{stage}: accepted {name} after {', '.join(failed)}.")
             return output, usage
         detail = ", ".join(failed) or "no configured providers"
-        raise ValueError(f"No demo provider completed the {stage} stage: {detail}.")
+        raise DemoProvidersExhausted(f"No demo provider completed the {stage} stage: {detail}.", can_split=can_split)
 
     async def action_stage(self, run_id, stage, action):
         execution = self.store.agent_start(run_id, stage)
@@ -245,7 +256,7 @@ class Worker:
             if run and run["state"] in ACTIVE_STATES:
                 # Only our own validation errors are exposed; transport/provider bodies
                 # may contain credentials or source and must not appear in the UI.
-                message = str(exc) if type(exc) is ValueError or isinstance(exc, (RunnerUnavailable, ProviderResponseError, ProviderOutputError)) else "Investigation failed. Check connectivity and backend configuration; no unvalidated result was accepted."
+                message = str(exc) if type(exc) is ValueError or isinstance(exc, (RunnerUnavailable, ProviderResponseError, ProviderOutputError, DemoProvidersExhausted)) else "Investigation failed. Check connectivity and backend configuration; no unvalidated result was accepted."
                 try:
                     self.store.transition(run_id, State(run["state"]), State.FAILED, message, error=message)
                 except Conflict:
@@ -291,6 +302,31 @@ class Worker:
         self.store.artifact(run['id'], 'automatic_inspection', report)
         return index
 
+    async def generate_demo_patch(self, run_id, context, index, plan):
+        try:
+            return await self.model_stage(run_id, "repair", context, DemoRepairEdits,
+                                          validate=lambda proposal: patch_from_demo_edits(index, plan, proposal))
+        except DemoProvidersExhausted as exc:
+            batches = demo_repair_batches(plan) if exc.can_split else []
+            if len(batches) < 2:
+                raise
+            self.store.note(run_id, f"The full repair returned no usable edits. Trying {len(batches)} smaller batches within the approved plan.")
+
+        edits = []
+        for number, batch in enumerate(batches, start=1):
+            if self.store.get(run_id)["state"] == State.CANCELLED:
+                raise Conflict("Demo run was cancelled before the next patch batch.")
+
+            def validate_batch(proposal):
+                patch_from_demo_edits(index, batch, proposal)
+                return proposal
+
+            batch_context = demo_batch_context(context, batch, number, len(batches), edits)
+            proposal = await self.model_stage(run_id, "repair", batch_context, DemoRepairEdits, validate=validate_batch)
+            edits.extend(proposal.edits)
+        combined = DemoRepairEdits(summary="Combine the validated source edits for the approved demo repair.", edits=edits)
+        return patch_from_demo_edits(index, plan, combined)
+
     async def execute_repair(self, run_id):
         run = self.store.get(run_id)
         index = run['artifacts']['repository']['data']
@@ -322,8 +358,7 @@ class Worker:
         if automatic_demo:
             context = concise_demo_context(context)
             context.update(approved_plan=plan, baseline_tests=demo_test_excerpt(baseline))
-            patch = await self.model_stage(run_id, "repair", context, DemoRepairEdits,
-                                           validate=lambda proposal: patch_from_demo_edits(index, plan, proposal))
+            patch = await self.generate_demo_patch(run_id, context, index, plan)
         else:
             context.update({"approved_plan": plan, "diagnosis": run["artifacts"]["diagnosis"]["data"],
                             "baseline_tests": {**baseline, "stdout": baseline["stdout"][-12000:]}})
