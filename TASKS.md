@@ -1,3 +1,7 @@
+- [x] Integrate the central ASL maintenance gate and same-origin browser poller.
+- [x] Verify schedule boundaries, escaped messages, recovery, and compiled Pages middleware.
+- [ ] Obtain release approval and verify the public OMNIS site after publication.
+
 - [x] Add verification comparison, investigation recovery and duplication, history filters, source/diff links and compact proof export.
 - [x] Verify the signed-in owner quota reset through the local API.
 - [x] Bundle the six-module invoice fixture with the application and route new live demo sessions to it.

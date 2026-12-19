@@ -1,3 +1,9 @@
+# Central website maintenance — December 19, 2026
+
+- Implemented a Cloudflare Pages middleware gate backed by ASL Website public maintenance schedules. The OMNIS frontend and same-origin API proxy receive HTTP 503 during its configured window. The existing Render backend and Firebase data model are unchanged.
+- Normal HTML receives a same-origin status poller; open online pages enter maintenance and automatically recover. The recorded-demo CSP permits that same-origin script and status connection.
+- Local gate tests, Cloudflare Functions compilation and compiled-client DOM checks passed. No OMNIS deployment, push or PR creation has been performed. Production acceptance awaits owner approval and release.
+
 # Startup experience - December 13, 2026
 
 - The deployed compact public demo repair succeeded in a run reported by the owner. A local update adds three smaller repair batches as a fallback while preserving one investigation and one combined patch. The batch fallback has not been deployed.

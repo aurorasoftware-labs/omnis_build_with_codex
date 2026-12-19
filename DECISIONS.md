@@ -1,3 +1,7 @@
+## December 19 — Central maintenance control
+
+Use the existing Aurora Software Labs admin and Supabase project only for public website maintenance configuration, with admin-only writes. Keep OMNIS application records, authentication and execution on their existing Firebase/Render architecture. Gate all Pages navigation and same-origin API requests at the edge, return no-store 503 plus Retry-After, and poll a same-origin status endpoint for already-open pages. No backend credentials enter the frontend.
+
 # OMNIS decisions
 
 ## December 13 - Batch fallback for the public invoice repair

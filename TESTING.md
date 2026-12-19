@@ -1,3 +1,10 @@
+# Central maintenance — December 19, 2026
+
+- `node --test tests/central-maintenance.test.mjs`: 3 passed; mocked schedule reads exercised exact start/end, disabled/invalid schedules, direct deep links, API 503, HEAD, no-store/Retry-After, escaping, status endpoint and configuration outage.
+- From sibling ASL checkout: `npx --yes wrangler@4.176.0 pages functions build ../omnis_build_with_codex/functions --outdir ../function-builds/omnis_build_with_codex --output-routes-path ../function-builds/omnis_build_with_codex-routes.json`: passed. Existing API proxy compiled with the middleware.
+- Scratch `node work/client-tests.mjs work/function-builds/omnis_build_with_codex/index.js`: passed with the actual compiled client in an isolated DOM; enters maintenance, updates message safely, turns off, expires offline, and preserves the ASL admin exemption. Mock network/local clock used, no production window activated.
+- Independent reviewer confirmed service-worker/CSP fixes and standalone client literal; no remaining blocking finding. Live post-release acceptance is pending.
+
 # Split demo repair fallback - December 13, 2026
 
 - An offline check of the bundled invoice snapshot validated the three scoped batches, rejected cross-batch edits, and assembled one approved six-file patch. Python syntax and `git diff --check` passed. The fixture was read as text.
