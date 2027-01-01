@@ -155,3 +155,7 @@ The polyglot image installs fixed tools before any user source enters it. Runtim
 The Python image retains 256 MiB / 64 PIDs. The polyglot image uses an explicitly bounded larger profile (1,536 MiB / 256 PIDs, 180-second outer execution limit) and an in-container writable build area. Both keep nonroot execution, no network, no secrets/socket, read-only captured source, dropped capabilities and no-new-privileges. Compilation output executes only inside that same restricted container. Zero executed tests cannot produce VERIFIED.
 
 Flutter/Dart was explicitly deferred for this release. Earlier Flutter SDK build investigations are retained as historical evidence in TESTING.md; the production image does not install or advertise Flutter/Dart execution.
+
+## Contributing and license
+
+OMNIS is available under the [MIT License](LICENSE). Contributions are welcome; start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [change approval workflow](CHANGES.md). The repository owner reviews each proposed change before commit, push, or PR creation, and approves merge and deployment separately. See [SECURITY.md](SECURITY.md) for private vulnerability reporting. The software license does not replace the licenses or terms of third-party dependencies and services.
