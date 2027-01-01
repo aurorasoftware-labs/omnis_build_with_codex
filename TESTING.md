@@ -1,3 +1,8 @@
+# Startup width — January 1, 2027
+
+- Inspected `index.html` and `frontend/dashboard.css`: the dashboard's global `main` selector caps the startup screen at 1680px.
+- Fetched `index.html` from `fix/startup-full-width` and confirmed `#omnis-startup` now sets `width: 100%`, `max-width: none`, and `margin: 0`. No browser or deployment check was run.
+
 # Central maintenance — December 19, 2026
 
 - `node --test tests/central-maintenance.test.mjs`: 3 passed; mocked schedule reads exercised exact start/end, disabled/invalid schedules, direct deep links, API 503, HEAD, no-store/Retry-After, escaping, status endpoint and configuration outage.
