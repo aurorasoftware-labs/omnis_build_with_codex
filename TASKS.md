@@ -1,3 +1,8 @@
+- [x] Prepare open-ended maintenance and session-scoped live feed with accessible animation/support controls.
+- [x] Run six maintenance tests and compile/smoke the Pages middleware.
+- [ ] Obtain approval for the exact maintenance diff, then commit/push a draft PR.
+- [ ] Obtain separate release approval and verify the deployed site.
+
 - [x] Integrate the central ASL maintenance gate and same-origin browser poller.
 - [x] Verify schedule boundaries, escaped messages, recovery, and compiled Pages middleware.
 - [ ] Obtain release approval and verify the public OMNIS site after publication.

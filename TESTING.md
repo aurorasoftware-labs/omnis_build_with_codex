@@ -1,3 +1,10 @@
+# Maintenance session verification — January 2, 2027
+
+- `node --test tests/central-maintenance.test.mjs tests/maintenance-session.test.mjs`: six passed.
+- Pages middleware bundled with esbuild; compiled no-end gate returned HTTP 503 and its served client parsed successfully.
+- The shared client was exercised in local headless Edge at 1440px and 390px: support URLs, refreshed/escaped feed, fresh-session reset, automatic return, reduced motion and animation pause passed without JavaScript errors.
+- This is local maintenance integration evidence, not a public deployment check. Broader application check results are in the review package.
+
 # Startup width — January 1, 2027
 
 - Inspected `index.html` and `frontend/dashboard.css`: the dashboard's global `main` selector caps the startup screen at 1680px.
