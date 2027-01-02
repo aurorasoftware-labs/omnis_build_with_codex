@@ -1,3 +1,7 @@
+## January 2, 2027 — Maintenance sessions
+
+Continue using the central ASL public maintenance service for website availability only. Null end means until further notice. Each active session has a fresh feed; only current session entries are served. Public feeds are read through the same-origin edge endpoint, with escaped text and no application credentials. The central database removes feeds on manual shutdown and purges timed expiry within ten seconds. Keep OMNIS application storage and backend operation unchanged.
+
 ## December 19 — Central maintenance control
 
 Use the existing Aurora Software Labs admin and Supabase project only for public website maintenance configuration, with admin-only writes. Keep OMNIS application records, authentication and execution on their existing Firebase/Render architecture. Gate all Pages navigation and same-origin API requests at the edge, return no-store 503 plus Retry-After, and poll a same-origin status endpoint for already-open pages. No backend credentials enter the frontend.

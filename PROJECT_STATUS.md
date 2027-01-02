@@ -1,3 +1,8 @@
+# Maintenance session update — January 2, 2027
+
+- Prepared an open-ended maintenance gate, animated responsive page, WhatsApp support links and session-scoped live updates from the existing central ASL maintenance service.
+- Local maintenance tests and compiled middleware checks pass. Source publication and deployment await the owner’s exact-diff approval.
+
 # Central website maintenance — December 19, 2026
 
 - Implemented a Cloudflare Pages middleware gate backed by ASL Website public maintenance schedules. The OMNIS frontend and same-origin API proxy receive HTTP 503 during its configured window. The existing Render backend and Firebase data model are unchanged.
